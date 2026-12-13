@@ -1641,6 +1641,7 @@
   .sg-k { font-size:11px; letter-spacing:1.4px; font-weight:800; color:#9A7410; }
   .sg-box h2 { margin:4px 0 2px; font-size:22px; font-weight:800; color:var(--navy); }
   .sg-d { font-size:14px; font-weight:700; color:var(--teal); margin:0 0 6px; }
+  .sg-more { display:block; text-align:center; margin:0 0 12px; padding:13px 16px; border-radius:16px; border:1.5px solid #F2A0B5; color:#A3405F; font-weight:700; font-size:15px; text-decoration:none; background:#fff; }
   .sg-m { margin:0 0 12px; font-size:14.5px; line-height:1.5; color:var(--ink); }
   .sg-box .btn { width:100%; }
   .st-note { display:none; margin:6px 0 0; font-size:13.5px; font-weight:700; color:#B45309; }
@@ -2416,6 +2417,7 @@ html[data-eff="dark"] .mb-nav{background:#2D2B32}html[data-eff="dark"] .mb-it{co
     <h2 id="sgoName"></h2>
     <p class="sg-d" id="sgoDis"></p>
     <p class="sg-m" id="sgoMean"></p>
+    <a class="sg-more" id="sgoLink" href="/sign">Read the full sign page &rarr;</a>
     <button class="btn btn-gold" id="sgoMore" type="button">Get the full Signs PDF with Premium</button>
   </div>
 </div>
@@ -7967,6 +7969,7 @@ applyTheme();
     freeStat("sg");
     const g = SIGNS[((today() % SIGNS.length) + SIGNS.length) % SIGNS.length];
     $("sgoName").textContent = g[0]; $("sgoDis").textContent = g[1]; $("sgoMean").textContent = g[2];
+    $("sgoLink").href = "/sign/" + String(g[0]).replace(/\(.*?\)/g, "").replace(/['\u2019]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     $("sgOv").classList.add("on"); document.body.style.overflow = "hidden"; navPush("sign", { close: () => sgClose(true) });
     try { localStorage.setItem("pptSignSeen", String(today())); } catch (e) {} paint();
   };
