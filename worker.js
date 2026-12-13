@@ -455,7 +455,7 @@ function soonify(site, html) {
   if (!site.soon) return html;
   const drop = (s, x) => s.split(x).join('');      // every copy, not just the first
   let out = html;
-  [ '<a class="hide" href="/calculators">Calculators</a>', '<a href="/calculators">Calculators</a>',
+  [ '<a class="hide" href="/calculators">Calculators</a>', '<a href="/calculators">Calculators</a>', '<a class="hide" href="/sign">Signs</a>', '<a href="/sign">Clinical signs</a>',
     '<a href="/#features">What you get</a>',
     '<a href="/#pricing">Pricing</a>',
     '<a href="/#faq">FAQ</a>',
@@ -477,11 +477,11 @@ function shellFull(site, o) {
     '<meta name="twitter:card" content="summary"><meta name="theme-color" content="#2A292F">' +
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
     '<style>' + NEWS_CSS + '</style>' + ld + CF_BEACON + '</head><body>' +
-    '<header class="top"><div class="in"><a class="brand" href="/"><img src="/logo-96.png" width="30" height="30" alt="" style="border-radius:50%;vertical-align:middle;margin-right:8px">PPTFMGEHUB<i>&middot;</i><span class="pr">Premium</span></a><nav class="m"><a class="hide" href="/study-tips">Study tips</a><a class="btn" href="/#join">Go Premium</a>' +
+    '<header class="top"><div class="in"><a class="brand" href="/"><img src="/logo-96.png" width="30" height="30" alt="" style="border-radius:50%;vertical-align:middle;margin-right:8px">PPTFMGEHUB<i>&middot;</i><span class="pr">Premium</span></a><nav class="m"><a class="hide" href="/study-tips">Study tips</a><a class="hide" href="/sign">Signs</a><a class="btn" href="/#join">Go Premium</a>' +
       '<details class="menu"><summary aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><div class="panel">' +
-      '<a href="/">Home</a><a href="/#features">What you get</a><a href="/#pricing">Pricing</a><a href="/study-tips">Study tips</a><a href="/#faq">FAQ</a><hr><a href="/" style="color:#F29BB3;font-weight:700">Member sign in</a></div></details></nav></div></header>' +
+      '<a href="/">Home</a><a href="/#features">What you get</a><a href="/#pricing">Pricing</a><a href="/study-tips">Study tips</a><a href="/sign">Clinical signs</a><a href="/#faq">FAQ</a><hr><a href="/" style="color:#F29BB3;font-weight:700">Member sign in</a></div></details></nav></div></header>' +
     '<main>' + o.body + '</main>' +
-    '<footer><div><a href="/">Home</a><a href="/study-tips">Study tips</a><a href="/#pricing">Pricing</a></div><div class="legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refunds</a></div><p>Study support only. Please cross-check with standard books.</p></footer><script>document.addEventListener("click",function(e){var d=document.querySelector("details.menu");if(d&&d.open&&!d.contains(e.target))d.open=false;});</script></body></html>';
+    '<footer><div><a href="/">Home</a><a href="/study-tips">Study tips</a><a href="/sign">Clinical signs</a><a href="/#pricing">Pricing</a></div><div class="legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refunds</a></div><p>Study support only. Please cross-check with standard books.</p></footer><script>document.addEventListener("click",function(e){var d=document.querySelector("details.menu");if(d&&d.open&&!d.contains(e.target))d.open=false;});</script></body></html>';
 }
 function ctaBox() {
   return '<div class="cta"><b>Preparing for FMGE?</b><p>Notes, PYQs, flash cards and timed tests, released step by step.</p><a class="btn" href="/#join">Go Premium</a></div>';
@@ -793,6 +793,7 @@ async function sitemapXml(env, url) {
   const rows = site.soon
     ? [{ loc: '/study-tips', mod: last(tips) }]
     : [{ loc: '/', mod: '' }, { loc: '/terms', mod: '' }, { loc: '/privacy', mod: '' }, { loc: '/refund', mod: '' }, { loc: '/study-tips', mod: last(tips) }];
+  if (!site.soon) { rows.push({ loc: '/sign', mod: '' }); signRows().forEach(x => rows.push({ loc: '/sign/' + x.slug, mod: '' })); }
   tips.forEach(n => rows.push({ loc: '/study-tips/' + n.slug, mod: (n.updatedAt || n.date || '').slice(0, 10) }));
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     rows.map(r => '<url><loc>' + h(site + r.loc) + '</loc>' + (r.mod ? '<lastmod>' + h(r.mod) + '</lastmod>' : '') + '</url>').join('\n') + '\n</urlset>';
@@ -937,6 +938,211 @@ async function calcPage(env, url, slug) {
       { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map(q => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } })) }] }));
 }
 
+
+// ---------- Clinical sign pages: /sign and /sign/<name> (free, no sign-in, for Google) ----------
+// Each sign: name, disease, desc (one line), g (group: two options in the practice question never mean the same disease),
+// sub (subject), how (how it is elicited), pearl (exam pearl), r (names of related signs).
+const SIGNS_A = [["Cullen sign", "Acute haemorrhagic pancreatitis", "Bluish discolouration around the umbilicus from retroperitoneal bleeding."], ["Grey Turner sign", "Acute haemorrhagic pancreatitis", "Bruising over the flanks from retroperitoneal bleeding."], ["Murphy sign", "Acute cholecystitis", "Breath stops on deep inspiration while the RUQ is pressed."], ["Courvoisier law", "Carcinoma head of pancreas / periampullary", "Palpable non-tender gallbladder with painless jaundice. Stones are unlikely."], ["Charcot triad", "Ascending cholangitis", "Fever, jaundice and RUQ pain."], ["Reynolds pentad", "Severe ascending cholangitis", "Charcot triad plus hypotension and altered mental status."], ["Rovsing sign", "Acute appendicitis", "Pain in the right iliac fossa when the left iliac fossa is pressed."], ["Psoas sign", "Retrocaecal appendicitis", "Pain on extending the right hip."], ["Obturator sign", "Pelvic appendicitis", "Pain on internal rotation of the flexed hip."], ["Kehr sign", "Splenic rupture", "Left shoulder tip pain from diaphragmatic irritation."], ["Trousseau sign (latent tetany)", "Hypocalcaemia", "Carpal spasm after inflating a BP cuff above systolic pressure for 3 minutes."], ["Chvostek sign", "Hypocalcaemia", "Facial twitch on tapping the facial nerve in front of the ear."], ["Kussmaul sign", "Constrictive pericarditis", "JVP rises instead of falling on inspiration."], ["Pulsus paradoxus", "Cardiac tamponade", "Systolic BP falls by more than 10 mmHg on inspiration."], ["Beck triad", "Cardiac tamponade", "Hypotension, raised JVP and muffled heart sounds."], ["Argyll Robertson pupil", "Neurosyphilis", "Pupil accommodates but does not react to light."], ["Cushing triad", "Raised intracranial pressure", "Hypertension, bradycardia and irregular breathing."], ["Babinski sign", "Upper motor neuron lesion", "Great toe goes up on stroking the sole."], ["Kernig sign", "Meningitis", "Cannot fully extend the knee when the hip is flexed."], ["Brudzinski sign", "Meningitis", "Bending the neck makes the hips and knees flex."], ["Romberg sign", "Sensory (dorsal column) ataxia", "Loses balance with eyes closed, but not with eyes open."], ["Gowers sign", "Duchenne muscular dystrophy", "Child climbs up his own legs to stand, from proximal muscle weakness."], ["Homan sign", "Deep vein thrombosis", "Calf pain on dorsiflexion of the foot. Not a reliable sign."], ["Hutchinson sign", "Herpes zoster ophthalmicus", "Vesicles on the tip of the nose show nasociliary nerve involvement."], ["Koplik spots", "Measles", "Small white spots on the buccal mucosa before the rash."], ["Auspitz sign", "Psoriasis", "Pinpoint bleeding when a scale is scraped off."], ["Nikolsky sign", "Pemphigus vulgaris", "Top layer of skin slips off with sideways pressure."], ["Lhermitte sign", "Multiple sclerosis", "Electric shock down the spine on bending the neck."], ["Trendelenburg sign", "Weak gluteus medius (superior gluteal nerve) or hip disease", "Pelvis drops on the opposite side when standing on the affected leg."], ["Dalrymple sign", "Graves disease (thyroid eye disease)", "Upper eyelid retraction that shows the white above the iris."]];
+const SIGNS_AX = [
+  { g: 'panc', sub: 'Surgery', how: 'Look at the skin around the umbilicus. Blood from the inflamed retroperitoneum tracks along the falciform ligament to the umbilicus and shows as bluish discolouration.', pearl: 'Cullen = Centre (umbilicus). Both Cullen and Grey Turner signs are late and uncommon, and suggest severe necrotising pancreatitis. Cullen sign was first described in ruptured ectopic pregnancy.', r: ['Grey Turner sign'] },
+  { g: 'panc', sub: 'Surgery', how: 'Look at the flanks. Blood tracks through the retroperitoneal planes to the flank skin and causes bruising.', pearl: 'Grey Turner = flank. It usually appears a day or more after the onset of pancreatitis, so its absence on day 1 does not rule out severe disease.', r: ['Cullen sign'] },
+  { g: 'chole', sub: 'Surgery', how: 'Press the right subcostal area (gallbladder point) and ask the patient to breathe in deeply. The inflamed gallbladder touches the examining hand and the patient suddenly stops inspiring.', pearl: 'Positive Murphy sign = inspiratory arrest. The sonographic Murphy sign is the same test done with the ultrasound probe over the gallbladder.', r: ['Charcot triad', 'Courvoisier law'] },
+  { g: 'pca', sub: 'Surgery', how: 'In a patient with jaundice, feel for the gallbladder in the right upper abdomen. It is felt as a smooth, non-tender, distended lump.', pearl: 'A gallbladder already scarred by stones cannot distend, so a palpable non-tender gallbladder with painless jaundice points to malignant obstruction such as carcinoma of the head of the pancreas. Exceptions exist, so it is a law, not an absolute rule.', r: ['Murphy sign'] },
+  { g: 'angio', sub: 'Surgery', how: 'It is a clinical triad: fever (often with chills), jaundice and right upper quadrant pain.', pearl: 'Charcot triad = ascending cholangitis. Do not confuse it with the Charcot triad of multiple sclerosis (scanning speech, intention tremor, nystagmus).', r: ['Reynolds pentad'] },
+  { g: 'angio', sub: 'Surgery', how: 'It is the Charcot triad plus hypotension and altered mental status.', pearl: 'Reynolds pentad marks severe (suppurative) cholangitis and needs urgent biliary drainage along with antibiotics and resuscitation.', r: ['Charcot triad'] },
+  { g: 'app', sub: 'Surgery', how: 'Press deeply in the left iliac fossa. Pain is felt in the right iliac fossa. It is called indirect tenderness.', pearl: 'Rovsing sign is an indirect sign. The other classic appendicitis signs are the Psoas sign (retrocaecal) and the Obturator sign (pelvic).', r: ['Psoas sign', 'Obturator sign', 'McBurney sign'] },
+  { g: 'app', sub: 'Surgery', how: 'Lay the patient on the left side and extend the right hip. Pain suggests an inflamed appendix lying on the psoas muscle.', pearl: 'Psoas sign = retrocaecal (retroperitoneal) appendix. The patient often lies with the right hip flexed to ease the pain.', r: ['Rovsing sign', 'Obturator sign'] },
+  { g: 'app', sub: 'Surgery', how: 'Flex the hip and knee, then rotate the hip internally. Pain in the hypogastrium points to an inflamed appendix touching the obturator internus.', pearl: 'Obturator sign = pelvic appendix. It can also be positive with other pelvic inflammation touching the obturator internus.', r: ['Psoas sign', 'Rovsing sign'] },
+  { g: 'spleen', sub: 'Surgery', how: 'Ask about pain at the tip of the left shoulder. It is often noticed when the patient lies flat or with the legs raised.', pearl: 'Kehr sign is referred pain through the phrenic nerve (C3 to C5) from blood or irritation under the diaphragm. It can also occur with a ruptured ectopic pregnancy or other causes of diaphragmatic irritation.', r: [] },
+  { g: 'ca', sub: 'Medicine', how: 'Inflate a blood pressure cuff above the systolic pressure for about 3 minutes. Carpal spasm follows, with flexed wrist and fingers and an adducted thumb (obstetrician hand).', pearl: 'Trousseau sign is more specific for hypocalcaemia than Chvostek sign. Do not confuse it with the Trousseau sign of malignancy (migratory thrombophlebitis).', r: ['Chvostek sign'] },
+  { g: 'ca', sub: 'Medicine', how: 'Tap over the facial nerve just in front of the ear. The facial muscles on that side twitch.', pearl: 'Chvostek sign is less specific because some healthy people have it. Both signs show neuromuscular irritability from low ionised calcium.', r: ['Trousseau sign (latent tetany)'] },
+  { g: 'peri', sub: 'Medicine', how: 'Watch the jugular venous pressure while the patient breathes. It rises, or fails to fall, during inspiration.', pearl: 'Kussmaul sign is seen in constrictive pericarditis, restrictive cardiomyopathy and right heart failure. Do not confuse it with Kussmaul breathing (deep, fast breathing of metabolic acidosis).', r: ['Pulsus paradoxus'] },
+  { g: 'tamp', sub: 'Medicine', how: 'Measure the systolic pressure with a cuff while the patient breathes normally and compare it between expiration and inspiration. A fall of more than 10 mmHg on inspiration is abnormal.', pearl: 'Classic in cardiac tamponade. It is also seen in severe asthma and COPD. It is an exaggeration of a normal fall in pressure on inspiration, not a truly paradoxical pulse.', r: ['Beck triad', 'Kussmaul sign'] },
+  { g: 'tamp', sub: 'Medicine', how: 'Look for three findings together: low blood pressure, raised jugular venous pressure and muffled heart sounds.', pearl: 'Beck triad is the classic picture of acute cardiac tamponade. Pericardiocentesis is the life-saving treatment.', r: ['Pulsus paradoxus'] },
+  { g: 'syph', sub: 'Medicine', how: 'Shine a light in the eye, then ask the patient to look at a near object. The small, irregular pupil constricts for near but not to light (light-near dissociation).', pearl: 'Argyll Robertson pupil: the Accommodation Reflex is Present but the light reflex is absent (ARP). Neurosyphilis is the classic cause.', r: [] },
+  { g: 'icp', sub: 'Medicine', how: 'Look for hypertension (often with a wide pulse pressure), bradycardia and irregular breathing.', pearl: 'Cushing triad is a late sign of raised intracranial pressure and impending herniation.', r: [] },
+  { g: 'umn', sub: 'Medicine', how: 'Stroke the outer edge of the sole from the heel towards the toes. The great toe goes up (extends) and the other toes fan out.', pearl: 'A Babinski response is normal in infants up to about 2 years. In older children and adults it points to an upper motor neuron lesion.', r: [] },
+  { g: 'mening', sub: 'Medicine', how: 'With the patient lying down, flex the hip and knee to 90 degrees, then try to extend the knee. Pain and hamstring resistance make it positive.', pearl: 'Kernig = Knee (leg). Brudzinski = neck. Both signs have low sensitivity, so a negative test does not rule out meningitis.', r: ['Brudzinski sign'] },
+  { g: 'mening', sub: 'Medicine', how: 'Passively flex the patient neck. The hips and knees flex on their own.', pearl: 'Brudzinski neck sign = neck. Kernig sign = leg. Both are low-sensitivity signs of meningeal irritation.', r: ['Kernig sign'] },
+  { g: 'ataxia', sub: 'Medicine', how: 'Ask the patient to stand with the feet together. Compare balance with eyes open and eyes closed. Swaying or falling with eyes closed is positive.', pearl: 'Positive Romberg = loss of proprioception (dorsal column disease such as tabes dorsalis or vitamin B12 deficiency). In cerebellar ataxia the patient is unsteady even with eyes open.', r: [] },
+  { g: 'dmd', sub: 'Paediatrics', how: 'Ask the child to stand up from the floor. The child places the hands on the knees and thighs and pushes up.', pearl: 'Gowers sign shows proximal (pelvic girdle) muscle weakness. In Duchenne muscular dystrophy, look also for calf pseudohypertrophy and a very high serum CK.', r: [] },
+  { g: 'dvt', sub: 'Surgery', how: 'With the knee straight, passively dorsiflex the foot. Pain in the calf is called a positive sign.', pearl: 'Homan sign is unreliable because it has low sensitivity and specificity. Diagnosis of DVT depends on the Wells score, D-dimer and a Doppler ultrasound.', r: [] },
+  { g: 'hzo', sub: 'Medicine', how: 'In a patient with herpes zoster of the forehead, look at the tip and side of the nose for vesicles.', pearl: 'Hutchinson sign predicts eye involvement because the nasociliary nerve supplies both the nasal tip and the eye. Do not confuse it with Hutchinson teeth (congenital syphilis).', r: [] },
+  { g: 'measles', sub: 'Paediatrics', how: 'Look at the inside of the cheek opposite the molars. Tiny white spots on a red base appear, often described as grains of salt.', pearl: 'Koplik spots are pathognomonic of measles and appear 1 to 2 days before the rash. The rash begins on the face and behind the ears.', r: ['Forchheimer spots'] },
+  { g: 'psor', sub: 'Dermatology', how: 'Scrape a psoriatic scale gently. After the scale layers are removed, tiny bleeding points appear.', pearl: 'Auspitz sign is typical of psoriasis. Other classic signs are the candle grease sign and the Koebner phenomenon.', r: [] },
+  { g: 'pem', sub: 'Dermatology', how: 'Apply sideways pressure to normal-looking skin near a blister. The top layer of the skin slips off.', pearl: 'Nikolsky sign is positive in pemphigus vulgaris, toxic epidermal necrolysis and staphylococcal scalded skin syndrome. It is usually negative in bullous pemphigoid.', r: [] },
+  { g: 'ms', sub: 'Medicine', how: 'Flex the patient neck. An electric shock-like sensation runs down the spine and sometimes into the limbs.', pearl: 'Lhermitte sign comes from dorsal column (cervical cord) demyelination. It is seen in multiple sclerosis, and also in vitamin B12 deficiency, cervical spondylosis and radiation myelopathy.', r: [] },
+  { g: 'trend', sub: 'Orthopaedics', how: 'Ask the patient to stand on one leg. In a positive test the pelvis drops on the opposite, unsupported side.', pearl: 'The weak side is the side of the standing leg (hip abductors, gluteus medius, superior gluteal nerve). It is seen in developmental dysplasia of the hip, polio and coxa vara.', r: [] },
+  { g: 'graves', sub: 'Medicine', how: 'Look at the eyes. The upper eyelid sits higher than normal and the white of the eye (sclera) shows above the iris.', pearl: 'Dalrymple sign is lid retraction. Other thyroid eye signs are the Von Graefe sign (lid lag), Stellwag sign (infrequent blinking) and Joffroy sign (no forehead wrinkling on looking up).', r: [] }
+];
+// More high-yield signs for FMGE
+const SIGNS_B = [
+  { name: 'Pemberton sign', disease: 'Retrosternal goitre (thoracic inlet obstruction)', desc: 'Facial flushing, neck vein distension and stridor when both arms are raised above the head.', g: 'graves', sub: 'Surgery',
+    how: 'Ask the patient to raise both arms above the head and hold them there for about one minute. Look for a flushed face, distended neck veins and difficulty in breathing.',
+    pearl: 'Pemberton sign shows obstruction at the thoracic inlet. It is classically described with a retrosternal goitre and is also seen in superior vena cava syndrome.', r: ['Dalrymple sign'] },
+  { name: 'Kayser-Fleischer ring', disease: 'Wilson disease', desc: 'Golden-brown ring at the edge of the cornea from copper deposition in Descemet membrane.', g: 'wilson', sub: 'Medicine',
+    how: 'Look at the edge of the cornea. A slit-lamp examination shows the golden-brown or greenish ring. It may be seen with the naked eye when it is dense.',
+    pearl: 'Wilson disease is an autosomal recessive ATP7B defect with low serum ceruloplasmin and high urinary copper. The ring is present in almost all patients with neurological features. It is not fully specific and can occur in chronic cholestatic liver disease.', r: [] },
+  { name: 'Cherry-red spot', disease: 'Tay-Sachs disease', desc: 'Red fovea standing out against a pale white macula.', g: 'tay', sub: 'Paediatrics',
+    how: 'Examine the fundus with an ophthalmoscope. The fovea has no ganglion cells, so it stays red while the surrounding macula looks pale.',
+    pearl: 'Tay-Sachs disease is hexosaminidase A deficiency with hyperacusis (exaggerated startle) and no hepatosplenomegaly. A cherry-red spot also occurs in Niemann-Pick disease and in central retinal artery occlusion.', r: [] },
+  { name: 'Corrigan sign', disease: 'Aortic regurgitation', desc: 'Visible, forceful pulsation of the carotid arteries in the neck.', g: 'ar', sub: 'Medicine',
+    how: 'Look at the neck of the patient. Vigorous carotid pulsations are visible, with a rapid upstroke and a quick collapse.',
+    pearl: 'Corrigan = Carotids. Other peripheral signs of severe aortic regurgitation are Quincke sign, de Musset sign, Duroziez sign and the water-hammer pulse. A wide pulse pressure is the common link.', r: ['Quincke sign', 'de Musset sign'] },
+  { name: 'Quincke sign', disease: 'Aortic regurgitation', desc: 'Visible pulsation of the nail bed capillaries with each heartbeat.', g: 'ar', sub: 'Medicine',
+    how: 'Press lightly on the tip of the nail. A red and white flush alternates in time with the pulse.',
+    pearl: 'Quincke sign reflects a wide pulse pressure. It can also be seen in other high-output states such as thyrotoxicosis and severe anaemia.', r: ['Corrigan sign', 'de Musset sign'] },
+  { name: 'de Musset sign', disease: 'Aortic regurgitation', desc: 'Rhythmic bobbing of the head with each heartbeat.', g: 'ar', sub: 'Medicine',
+    how: 'Watch the head of the seated patient at rest. The head nods in time with the pulse.',
+    pearl: 'De Musset sign is a peripheral sign of severe aortic regurgitation. Do not confuse it with Duroziez sign, a to-and-fro murmur over the femoral artery heard when the stethoscope presses lightly on it.', r: ['Corrigan sign', 'Quincke sign'] },
+  { name: 'Janeway lesion', disease: 'Infective endocarditis', desc: 'Painless red macules on the palms and soles from septic emboli.', g: 'ie', sub: 'Medicine',
+    how: 'Inspect the palms and soles. Small, flat, non-tender red or haemorrhagic macules are seen.',
+    pearl: 'Janeway lesions are painless and come from septic microemboli. Osler nodes are painful and are an immune-complex phenomenon. Remember: Osler = Ouch.', r: ['Osler node'] },
+  { name: 'Osler node', disease: 'Infective endocarditis', desc: 'Painful, tender red nodules on the pulp of the fingers and toes.', g: 'ie', sub: 'Medicine',
+    how: 'Look at the finger and toe pads. Tender, raised red-purple nodules are seen, which last for hours to days.',
+    pearl: 'Osler nodes are painful and immune-mediated. Janeway lesions are painless and embolic. Roth spots in the retina are another immune sign of infective endocarditis.', r: ['Janeway lesion'] },
+  { name: 'Tinel sign', disease: 'Carpal tunnel syndrome', desc: 'Tingling in the hand on tapping over the median nerve at the wrist.', g: 'cts', sub: 'Orthopaedics',
+    how: 'Tap over the carpal tunnel on the front of the wrist. Tingling in the thumb, index, middle and half of the ring finger makes the test positive.',
+    pearl: 'Tinel sign has low sensitivity. The Phalen test (wrist held flexed for 60 seconds) is another bedside test, and nerve conduction study confirms the diagnosis.', r: [] },
+  { name: 'Froment sign', disease: 'Ulnar nerve palsy', desc: 'Patient bends the tip of the thumb to hold paper because adductor pollicis is weak.', g: 'ulnar', sub: 'Orthopaedics',
+    how: 'Ask the patient to hold a sheet of paper between the thumb and the index finger while you pull it away. The patient bends the thumb tip joint (flexor pollicis longus, median nerve) to hold on.',
+    pearl: 'Adductor pollicis is supplied by the ulnar nerve. Other features of ulnar palsy are claw hand and loss of sensation over the little finger. The claw is more marked in a distal lesion (ulnar paradox).', r: [] },
+  { name: 'Chadwick sign', disease: 'Early pregnancy', desc: 'Bluish discolouration of the vagina and cervix in early pregnancy.', g: 'preg', sub: 'Obstetrics',
+    how: 'On speculum examination the vagina and cervix look bluish-violet because of increased blood supply.',
+    pearl: 'Chadwick sign appears at about 6 to 8 weeks. It is a probable sign of pregnancy, not a positive sign. Positive signs are the fetal heart sound, fetal movements felt by the examiner and fetal parts or heartbeat on ultrasound.', r: ['Hegar sign', 'Goodell sign'] },
+  { name: 'Hegar sign', disease: 'Early pregnancy', desc: 'Softening of the lower uterine segment (isthmus) in early pregnancy.', g: 'preg', sub: 'Obstetrics',
+    how: 'On bimanual examination the isthmus feels soft, so the fingers inside the vagina and the hand on the abdomen seem to nearly meet.',
+    pearl: 'Hegar sign is seen at about 6 to 10 weeks. Chadwick sign is the colour change and Goodell sign is the softening of the cervix.', r: ['Chadwick sign', 'Goodell sign'] },
+  { name: 'Goodell sign', disease: 'Early pregnancy', desc: 'Softening of the cervix in early pregnancy.', g: 'preg', sub: 'Obstetrics',
+    how: 'On vaginal examination the cervix feels soft like the lips. A non-pregnant cervix feels firm like the tip of the nose.',
+    pearl: 'Goodell = cervix. Hegar = isthmus. Chadwick = colour. All three are probable signs of early pregnancy.', r: ['Chadwick sign', 'Hegar sign'] },
+  { name: 'Spalding sign', disease: 'Intrauterine fetal death', desc: 'Overlapping of the fetal skull bones on X-ray after fetal death.', g: 'iufd', sub: 'Obstetrics',
+    how: 'On a plain X-ray of the abdomen or on ultrasound, the skull bones overlap because the brain liquefies and the head shrinks. It appears about one week after death.',
+    pearl: 'Spalding sign is seen about 7 days after fetal death. Other radiological signs are Robert sign (gas in the fetal heart and great vessels) and hyperflexion of the fetal spine.', r: [] },
+  { name: 'Turtle sign', disease: 'Shoulder dystocia', desc: 'Fetal head pulls back tight against the perineum after it is delivered.', g: 'sd', sub: 'Obstetrics',
+    how: 'After the head is delivered, it retracts against the perineum like a turtle pulling into its shell, and the head does not turn to its normal position.',
+    pearl: 'In shoulder dystocia the anterior shoulder is stuck behind the pubic symphysis. The first manoeuvre is McRoberts with suprapubic pressure. Fundal pressure must not be used.', r: [] },
+  { name: 'Chandelier sign', disease: 'Pelvic inflammatory disease', desc: 'Severe pain on moving the cervix, so the patient jumps up as if to grab a chandelier.', g: 'pid', sub: 'Gynaecology',
+    how: 'On bimanual examination, gently move the cervix from side to side. Pain so severe that the patient lifts off the bed shows cervical motion tenderness.',
+    pearl: 'Cervical motion tenderness is one of the minimum criteria for starting treatment of pelvic inflammatory disease. It can also be present in ectopic pregnancy and other pelvic inflammation.', r: [] },
+  { name: 'McBurney sign', disease: 'Acute appendicitis', desc: 'Maximum tenderness at McBurney point, one third of the way from the right ASIS to the umbilicus.', g: 'app', sub: 'Surgery',
+    how: 'Draw an imaginary line from the right anterior superior iliac spine to the umbilicus. Press at the junction of its lateral one third and medial two thirds.',
+    pearl: 'McBurney point is the surface marking of the base of the appendix. Appendicectomy is often done through the gridiron (McBurney) or the Lanz incision.', r: ['Rovsing sign', 'Psoas sign'] },
+  { name: 'Sister Mary Joseph nodule', disease: 'Metastatic intra-abdominal cancer (often gastric)', desc: 'Hard nodule at the umbilicus from the spread of an intra-abdominal cancer.', g: 'pca', sub: 'Surgery',
+    how: 'Look at and feel the umbilicus. A firm, painless nodule is a metastasis, usually from the stomach, ovary, colon or pancreas.',
+    pearl: 'It shows advanced disease with a poor outlook. A biopsy of the nodule confirms the diagnosis.', r: ['Troisier sign'] },
+  { name: 'Troisier sign', disease: 'Gastric carcinoma', desc: 'Hard, enlarged left supraclavicular lymph node (Virchow node).', g: 'pca', sub: 'Surgery',
+    how: 'Feel above the left collar bone. A hard, fixed lymph node makes the sign positive.',
+    pearl: 'The Virchow node is classically linked with gastric cancer because tumour cells reach it through the thoracic duct. It can also come from other abdominal or chest cancers.', r: ['Sister Mary Joseph nodule'] },
+  { name: 'Double bubble sign', disease: 'Duodenal atresia', desc: 'Two gas bubbles, the stomach and the duodenal cap, with no gas beyond them on X-ray.', g: 'duod', sub: 'Radiology',
+    how: 'On a plain X-ray of the abdomen of a newborn, look for two air bubbles in the upper abdomen and absent gas in the rest of the bowel.',
+    pearl: 'Duodenal atresia is strongly linked with Down syndrome (trisomy 21). Bilious vomiting from the first day of life is typical, and duodenoduodenostomy is the treatment.', r: [] },
+  { name: "Bird's beak sign", disease: 'Achalasia cardia', desc: 'Smooth tapering of the lower oesophagus on a barium swallow.', g: 'gi2', sub: 'Radiology',
+    how: 'On a barium swallow, the dilated oesophagus ends in a smooth, tapered narrowing at its lower end, like a bird beak.',
+    pearl: 'Achalasia is due to loss of inhibitory neurons in the myenteric plexus. Manometry is the gold standard and shows failure of the lower oesophageal sphincter to relax. A similar beak is seen on contrast studies in sigmoid volvulus.', r: ['Coffee bean sign'] },
+  { name: 'Coffee bean sign', disease: 'Sigmoid volvulus', desc: 'Huge gas-filled bowel loop shaped like a coffee bean on an abdominal X-ray.', g: 'gi2', sub: 'Radiology',
+    how: 'On a plain X-ray, a hugely dilated loop of bowel rises out of the pelvis, with a central line like the cleft of a coffee bean.',
+    pearl: 'Sigmoid volvulus is seen in older patients with chronic constipation. Early treatment is sigmoidoscopic decompression with a rectal tube, followed by elective sigmoid colectomy. The sign can also be seen in caecal volvulus.', r: ["Bird's beak sign"] },
+  { name: 'Steeple sign', disease: 'Croup (laryngotracheobronchitis)', desc: 'Narrowing of the airway below the vocal cords on a frontal neck X-ray.', g: 'croup', sub: 'Paediatrics',
+    how: 'On a frontal (AP) X-ray of the neck, the airway below the vocal cords tapers like the steeple of a church.',
+    pearl: 'Croup is usually caused by parainfluenza virus and gives a barking cough and stridor. Treatment is a dose of dexamethasone, with nebulised adrenaline for severe cases. Do not confuse it with the thumb sign of epiglottitis.', r: ['Thumb sign'] },
+  { name: 'Thumb sign', disease: 'Acute epiglottitis', desc: 'Swollen epiglottis that looks like a thumb on a lateral neck X-ray.', g: 'epig', sub: 'Paediatrics',
+    how: 'On a lateral X-ray of the neck, the epiglottis looks swollen and rounded like the tip of a thumb.',
+    pearl: 'Epiglottitis was classically caused by Haemophilus influenzae type b and is now uncommon after Hib vaccination. The child sits leaning forward and drooling. Do not examine the throat with a spatula, and secure the airway first.', r: ['Steeple sign'] },
+  { name: 'Bamboo spine', disease: 'Ankylosing spondylitis', desc: 'Fused vertebrae with a smooth outline on X-ray, like a bamboo stick.', g: 'as', sub: 'Orthopaedics',
+    how: 'On a spine X-ray, syndesmophytes join the vertebrae and give a smooth, rigid column. Sacroiliitis is the earliest finding.',
+    pearl: 'Ankylosing spondylitis is associated with HLA-B27. The Schober test is reduced, posture becomes stooped and uveitis can occur. NSAIDs are the first-line treatment.', r: [] },
+  { name: 'Onion peel appearance', disease: 'Ewing sarcoma', desc: 'Layered periosteal reaction around the shaft of a long bone on X-ray.', g: 'bonetm', sub: 'Orthopaedics',
+    how: 'On an X-ray, the periosteum is raised in several layers around the shaft of a long bone, like the layers of an onion.',
+    pearl: 'Ewing sarcoma has the t(11;22) translocation (EWS-FLI1), shows small round blue cells that are CD99 positive, and occurs in the diaphysis of long bones in children.', r: ['Sunburst appearance'] },
+  { name: 'Sunburst appearance', disease: 'Osteosarcoma', desc: 'Bone spicules radiating outwards from the cortex on X-ray.', g: 'bonetm', sub: 'Orthopaedics',
+    how: 'On an X-ray, new bone spicules radiate outwards from the metaphysis. The raised periosteum at the edge of the tumour forms a Codman triangle.',
+    pearl: 'Osteosarcoma is the commonest primary malignant bone tumour in children and adolescents, classically around the knee. It is linked to RB gene mutations.', r: ['Onion peel appearance'] },
+  { name: 'String sign of Kantor', disease: 'Crohn disease', desc: 'Long, thin, narrowed segment of terminal ileum on a barium study.', g: 'crohn', sub: 'Radiology',
+    how: 'On a barium follow-through, the terminal ileum looks like a thin thread because of spasm and stricture.',
+    pearl: 'Crohn disease has skip lesions, transmural inflammation, granulomas and cobblestone mucosa. Ulcerative colitis gives the lead-pipe colon on a barium enema.', r: [] },
+  { name: 'Kerley B lines', disease: 'Interstitial pulmonary oedema (left heart failure)', desc: 'Short horizontal lines at the lung bases reaching the pleural edge on a chest X-ray.', g: 'oedema', sub: 'Radiology',
+    how: 'On a chest X-ray, look at the costophrenic angles for thin, short horizontal lines about 1 to 2 cm long that touch the pleural surface.',
+    pearl: 'Kerley B lines show thickened interlobular septa. They are classically seen in left heart failure and mitral stenosis, and also in lymphangitis carcinomatosa and interstitial lung disease.', r: [] },
+  { name: 'Wickham striae', disease: 'Lichen planus', desc: 'Fine white lacy lines over flat-topped purple papules.', g: 'lp', sub: 'Dermatology',
+    how: 'Look at the surface of the papules, especially after applying a drop of oil or water. Fine white lacy lines are seen. They are also seen on the inside of the cheek.',
+    pearl: 'Lichen planus has the 6 Ps: purple, polygonal, pruritic, planar, papules and plaques. The Koebner phenomenon is positive and the mouth is often involved.', r: [] },
+  { name: 'Pastia lines', disease: 'Scarlet fever', desc: 'Dark red lines in the skin folds in scarlet fever.', g: 'scarlet', sub: 'Paediatrics',
+    how: 'Look at the skin folds of the armpits, elbows and groins. Dark red linear streaks are seen.',
+    pearl: 'Scarlet fever is caused by the erythrogenic toxin of group A streptococcus. Other features are the strawberry tongue, sandpaper rash and circumoral pallor. Penicillin is the treatment.', r: [] },
+  { name: 'Forchheimer spots', disease: 'Rubella', desc: 'Small red spots on the soft palate in rubella.', g: 'rubella', sub: 'Paediatrics',
+    how: 'Look at the soft palate. Small red spots (petechiae) may be seen before the rash appears.',
+    pearl: 'Rubella (German measles) also has tender postauricular, occipital and suboccipital lymph nodes. Congenital rubella causes cataract, patent ductus arteriosus or pulmonary stenosis, and sensorineural deafness.', r: ['Koplik spots'] }
+];
+function sSlug(name) { return String(name).replace(/\(.*?\)/g, '').replace(/['’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+let SIGN_ROWS_CACHE = null;
+function signRows() {
+  if (SIGN_ROWS_CACHE) return SIGN_ROWS_CACHE;
+  const rows = SIGNS_A.map((s, i) => Object.assign({ name: s[0], disease: s[1], desc: s[2] }, SIGNS_AX[i]))
+    .concat(SIGNS_B.map(s => Object.assign({ r: [] }, s)));
+  rows.forEach((s, i) => { s.i = i; s.slug = sSlug(s.name); });
+  SIGN_ROWS_CACHE = rows;
+  return rows;
+}
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+function mcqHtml(q, opts, ans, expl) {
+  return '<div class="item" style="cursor:default"><b>' + h(q) + '</b>' +
+    '<ol type="A" style="margin:8px 0 6px 20px;padding:0">' + opts.map(o => '<li style="margin:3px 0">' + h(o) + '</li>').join('') + '</ol>' +
+    '<details><summary style="cursor:pointer;font-weight:700;color:#A3405F">Show answer</summary><p><b>Correct answer: ' + LETTERS[ans] + '. ' + h(opts[ans]) + '</b></p>' + (expl ? '<p>' + h(expl) + '</p>' : '') + '</details></div>';
+}
+function seoNotFound(site, path, what) {
+  return htmlResponse(shell(site, { title: 'Page not found | PPTFMGEHUB', desc: 'This page was not found.', path, noindex: true,
+    body: '<h1>Page not found</h1><p class="lead">That ' + what + ' page does not exist or is not published.</p><p><a href="/sign">See all clinical signs</a> · <a href="/">Back to home</a></p>' }), 404);
+}
+// the practice question: the right condition plus 3 others that never mean the same disease
+function signMcq(rows, s) {
+  const pool = rows.filter(x => x.g !== s.g);
+  const picked = [], seen = { [s.g]: 1 };
+  for (let k = 0; k < pool.length * 2 && picked.length < 3; k++) {
+    const x = pool[(s.i * 7 + k * 5) % pool.length];
+    if (!seen[x.g] && picked.indexOf(x.disease) < 0) { seen[x.g] = 1; picked.push(x.disease); }
+  }
+  const pos = s.i % 4, opts = picked.slice(); opts.splice(pos, 0, s.disease);
+  return { opts, ans: pos };
+}
+async function signIndexPage(env, url) {
+  const site = siteOf(env, url);
+  const rows = signRows();
+  const subs = []; rows.forEach(s => { if (subs.indexOf(s.sub) < 0) subs.push(s.sub); });
+  const body = '<div class="crumbs"><a href="/">Home</a> › Clinical signs</div><h1>Clinical signs for FMGE</h1>' +
+    '<p class="lead">' + rows.length + ' classic named signs with the condition they point to, how each is elicited and a quick exam pearl. Open any sign for a one-minute revision and a practice question.</p>' +
+    subs.map(sub => '<h2>' + h(sub) + '</h2>' + rows.filter(s => s.sub === sub).map(s => '<a class="item" href="/sign/' + s.slug + '"><b>' + h(s.name) + '</b><span class="s">' + h(s.disease) + '</span></a>').join('')).join('') + tipsCta();
+  return htmlResponse(shell(site, { title: 'Clinical signs for FMGE: quick revision | PPTFMGEHUB',
+    desc: 'Classic clinical signs for FMGE with the condition, how to elicit each sign and an exam pearl. Quick one-minute revision pages with a practice question.',
+    path: '/sign', body, ld: [crumbLd(site, [['Home', '/'], ['Clinical signs', '/sign']]),
+      { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: rows.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: site + '/sign/' + s.slug, name: s.name })) }] }));
+}
+async function signPage(env, url, slug) {
+  const site = siteOf(env, url);
+  const rows = signRows(), s = rows.find(x => x.slug === slug);
+  if (!s) return seoNotFound(site, '/sign', 'sign');
+  const path = '/sign/' + s.slug, mq = signMcq(rows, s);
+  const rel = (s.r || []).map(n => rows.find(x => x.name === n)).filter(Boolean);
+  const prev = rows[(s.i + rows.length - 1) % rows.length], next = rows[(s.i + 1) % rows.length];
+  const body = '<div class="crumbs"><a href="/">Home</a> › <a href="/sign">Clinical signs</a> › ' + h(s.name) + '</div>' +
+    '<span class="pill g">Clinical sign</span><span class="meta">' + h(s.sub) + '</span>' +
+    '<h1>' + h(s.name) + '</h1><p class="lead">' + h(s.name) + ' is a classic finding seen in ' + h(s.disease) + '.</p>' +
+    '<div class="body"><h2>What it means</h2><p>' + h(s.desc) + '</p>' +
+    '<h2>How it is elicited or recognised</h2><p>' + h(s.how) + '</p></div>' +
+    '<div class="src" style="border-left-color:#F2A0B5"><b>FMGE pearl:</b> ' + h(s.pearl) + '</div>' +
+    '<div class="body"><h2>Quick answers</h2><p><b>What is the ' + h(s.name) + '?</b><br>' + h(s.desc) + '</p>' +
+    '<p><b>Which condition is the ' + h(s.name) + ' linked to?</b><br>' + h(s.disease) + '.</p></div>' +
+    (rel.length ? '<h2>Related signs</h2>' + rel.map(x => '<a class="item" href="/sign/' + x.slug + '"><b>' + h(x.name) + '</b><span class="s">' + h(x.disease) + '</span></a>').join('') : '') +
+    '<h2>Practice question</h2>' + mcqHtml('Which condition is classically associated with the ' + s.name + '?', mq.opts, mq.ans, s.name + ': ' + s.desc) +
+    '<p class="meta"><a href="/sign/' + prev.slug + '">← ' + h(prev.name) + '</a> · <a href="/sign">All signs</a> · <a href="/sign/' + next.slug + '">' + h(next.name) + ' →</a></p>' +
+    '<p class="note">For exam revision only. Please cross-check with standard textbooks.</p>' + tipsCta();
+  return htmlResponse(shell(site, { title: clip(s.name + ': meaning and FMGE pearl', 60) + ' | PPTFMGEHUB', desc: clip(s.name + ': ' + s.desc + ' Seen in ' + s.disease + '.', 160), path, body,
+    ld: [crumbLd(site, [['Home', '/'], ['Clinical signs', '/sign'], [s.name, path]]),
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [
+        { '@type': 'Question', name: 'What is the ' + s.name + '?', acceptedAnswer: { '@type': 'Answer', text: s.desc } },
+        { '@type': 'Question', name: 'Which condition is the ' + s.name + ' linked to?', acceptedAnswer: { '@type': 'Answer', text: s.disease + '.' } }] }] }));
+}
+
 async function handlePublic(request, env, url) {
   const p = url.pathname;
   if (p.length > 1 && p.endsWith('/')) return Response.redirect(url.origin + p.replace(/\/+$/, '') + url.search, 301);
@@ -946,6 +1152,12 @@ async function handlePublic(request, env, url) {
     if (p === '/sitemap.xml') return await cachedPage(request, FRESH_SECONDS, () => sitemapXml(env, url));
     if (p === '/api/news') return await cachedPage(request, 60, () => latestJson(env, url));
     if (POLICIES[p]) return await cachedPage(request, 3600, () => policyPage(env, url, p));
+    if (!site.soon) {
+      if (p === '/sign') return await cachedPage(request, 3600, () => signIndexPage(env, url));
+      const sgm = /^\/sign\/([a-z0-9-]{3,80})$/.exec(p);
+      if (sgm) return await cachedPage(request, 3600, () => signPage(env, url, sgm[1]));
+      if (p.startsWith('/sign/')) return seoNotFound(site, '/sign', 'sign');
+    }
     if (p === '/api/study-tips') return await cachedPage(request, 60, () => tipsLatestJson(env, url));
     if (p === '/study-tips') return await cachedPage(request, FRESH_SECONDS, () => tipsListPage(env, url));
     const tm = /^\/study-tips\/([a-z0-9-]{3,80})$/.exec(p);
