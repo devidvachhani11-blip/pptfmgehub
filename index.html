@@ -6646,8 +6646,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // ---------- Practice (random questions from the whole question bank) ----------
 // The admin copies the whole bank into "practice": an index document and parts named pr_all_<n> (up to 300 questions each).
-const PR = { index: null, loading: null, parts: {}, n: 30, mode: "instant", exam: "", trap: false };
-try { const v = Number(localStorage.getItem("pptPrN")); if (v === 10 || v === 30 || v === 50) PR.n = v; if (localStorage.getItem("pptPrMode") === "exam") PR.mode = "exam"; PR.exam = localStorage.getItem("pptPrExam") || ""; } catch (e) {}
+const PR = { index: null, loading: null, parts: {}, n: 20, mode: "instant", exam: "", trap: false };
+try { const v = Number(localStorage.getItem("pptPrN")); if (v === 10 || v === 20 || v === 50) PR.n = v; if (localStorage.getItem("pptPrMode") === "exam") PR.mode = "exam"; PR.exam = localStorage.getItem("pptPrExam") || ""; } catch (e) {}
 function prLoadIndex() {
   if (PR.index) { paintPractice(); return Promise.resolve(); }
   if (PR.loading) return PR.loading;
@@ -6672,16 +6672,19 @@ function prSeenAdd(keys) {
 }
 // Daily limit: counted per day in India time. Kept on this device and also read from today's saved practice results, so a second device does not give a fresh 50.
 function prDay() { return new Date(Date.now() + 19800000).toISOString().slice(0, 10); }
-function prUsedKey() { return "pptPrUsed:" + String((currentUser && currentUser.email) || "").toLowerCase() + ":" + prDay(); }
-function prUsedToday() {
+const TRAP_DAILY = 10;      // Trap Spotter: this many questions per day
+const PR_SIZES = [10, 20, 50];   // normal practice: pick one of these per round
+function prUsedKey(trap) { return (trap ? "pptPrUsedT:" : "pptPrUsed:") + String((currentUser && currentUser.email) || "").toLowerCase() + ":" + prDay(); }
+function prUsedToday(trap) {
   let a = 0, b = 0;
-  try { a = Number(localStorage.getItem(prUsedKey())) || 0; } catch (e) {}
+  try { a = Number(localStorage.getItem(prUsedKey(trap))) || 0; } catch (e) {}
   const start = Date.parse(prDay() + "T00:00:00+05:30");
-  try { MY_ATTEMPTS.forEach(x => { if (String(x.testId).indexOf("practice:") === 0 && x.t >= start) b += Number(x.total) || 0; }); } catch (e) {}
+  try { MY_ATTEMPTS.forEach(x => { if (String(x.testId).indexOf("practice:") === 0 && x.t >= start && (/^Trap Spotter/.test(String(x.title || "")) === !!trap)) b += Number(x.total) || 0; }); } catch (e) {}
   return Math.max(a, b);
 }
-function prAddUsed(n) { try { localStorage.setItem(prUsedKey(), String(prUsedToday() + n)); } catch (e) {} }
-function prLeft() { const ix = PR.index, lim = ix && ix.daily; return lim > 0 ? Math.max(0, lim - prUsedToday()) : Infinity; }
+function prAddUsed(n, trap) { try { localStorage.setItem(prUsedKey(trap), String(prUsedToday(trap) + n)); } catch (e) {} }
+function prLimit(trap) { const ix = PR.index; return trap ? TRAP_DAILY : (ix && ix.daily) || 0; }
+function prLeft(trap) { const lim = prLimit(trap); return lim > 0 ? Math.max(0, lim - prUsedToday(trap)) : Infinity; }
 function prShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 async function prPart(s, p) {
   const id = "pr_" + s.slug + "_" + p;
@@ -6737,16 +6740,16 @@ function paintPractice() {
     if (PR.trap) box.appendChild(libEl("p", "sub", "Only trap questions (NOT / EXCEPT and look-alike options). After each one you see the trick."));
   } else PR.trap = false;
   const row = libEl("div", "pr-row");
-  [10, 30, 50].forEach(n => { const bt = libEl("button", "pr-n" + (PR.n === n ? " on" : ""), String(n)); bt.type = "button"; bt.setAttribute("aria-label", n + " questions"); bt.onclick = () => { PR.n = n; try { localStorage.setItem("pptPrN", String(n)); } catch (e) {} paintPractice(); }; row.appendChild(bt); });
+  (PR.trap ? [TRAP_DAILY] : PR_SIZES).forEach(n => { const bt = libEl("button", "pr-n" + ((PR.trap || PR.n === n) ? " on" : ""), String(n)); bt.type = "button"; bt.setAttribute("aria-label", n + " questions"); bt.onclick = () => { if (PR.trap) return; PR.n = n; try { localStorage.setItem("pptPrN", String(n)); } catch (e) {} paintPractice(); }; row.appendChild(bt); });
   box.appendChild(row);
   if (PR.mode === "exam") box.appendChild(libEl("p", "sub", "Timed: 70 seconds for each question, like the real exam. +4 for a right answer, \u22121 for a wrong one."));
-  const left = prLeft(), lim = ix.daily;
+  const left = prLeft(PR.trap), lim = prLimit(PR.trap);
   if (lim > 0) box.appendChild(libEl("p", "sub", left > 0 ? "Today: " + (lim - left) + " of " + lim + " questions done. " + left + " left." : "You finished your " + lim + " practice questions for today. Come back tomorrow. Your Mistake notebook is always open."));
   const go = libEl("button", "pr-go", left > 0 ? "Start practice" : "Come back tomorrow"); go.type = "button"; go.disabled = !(left > 0); go.onclick = () => prStart(PR.n, PR.mode);
   box.appendChild(go);
 }
 async function prStart(n, mode) {
-  n = [10, 30, 50].indexOf(Number(n)) > -1 ? Number(n) : 30;
+  n = PR.trap ? TRAP_DAILY : (PR_SIZES.indexOf(Number(n)) > -1 ? Number(n) : 20);
   let timed = mode === "exam";
   if (!PR.index) { await prLoadIndex(); }
   const ix = PR.index;
@@ -6757,7 +6760,7 @@ async function prStart(n, mode) {
   if (ix && ix.legacy) ents.forEach(sb => { for (let p = 0; p < (Number(sb.parts) || 1); p++) need.push({ s: sb, p: p }); });      // an older pool: use all of it
   else if (ent) for (let p = 0; p < (Number(ent.parts) || 1); p++) need.push({ s: ent, p: p });
   if (!need.length) { showToast("No practice questions yet.", true); return; }
-  const leftNow = prLeft();
+  const leftNow = prLeft(PR.trap);
   if (leftNow <= 0) { showToast("You finished today's practice limit. Come back tomorrow.", true); paintPractice(); return; }
   n = Math.min(n, leftNow);
   prShuffle(need);
@@ -6774,7 +6777,7 @@ async function prStart(n, mode) {
     pool.sort((a, b) => (seen.has(a.ref.k) ? 1 : 0) - (seen.has(b.ref.k) ? 1 : 0));      // questions you have not seen come first
     const take = Math.min(n, pool.length);
     const pick = prShuffle(pool.slice(0, take));
-    prAddUsed(pick.length);
+    prAddUsed(pick.length, PR.trap);
     const mins = Math.ceil(pick.length * 70 / 60);
     TR.t = { id: "__practice__", practice: true, trapMode: !!PR.trap, slug: ent.slug, sel: "__all", nPick: n, pmode: timed ? "exam" : "instant",
       title: (PR.trap ? "Trap Spotter" : "Practice") + " \u00B7 " + (!ix.legacy && ents.length > 1 ? ent.subject + " \u00B7 " : "") + pick.length + " questions", subject: "Mixed", mode: timed ? "exam" : "instant", duration: timed ? mins : 0, plus: timed ? 4 : 1, minus: timed ? 1 : 0,
