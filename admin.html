@@ -533,6 +533,7 @@
       <button class="tab-btn" data-panel="tipsPanel">Study Tips</button>
       <button class="tab-btn" data-panel="dailyPanel">Daily puzzle</button>
       <button class="tab-btn" data-panel="statsPanel">Stats</button>
+      <button class="tab-btn" data-panel="freeResPanel">Free users &amp; results</button>
       <button class="tab-btn" data-panel="mnPanel">Mnemonics<span class="tab-count" id="mnCount" style="display:none;">0</span></button>
       <button class="tab-btn" data-panel="reportsPanel">Reports<span class="tab-count" id="repCount" style="display:none;">0</span></button>
       <button class="tab-btn" data-panel="resultsPanel">Results</button>
@@ -1100,6 +1101,22 @@
     </div>
 
     <!-- Visitor stats -->
+    <div id="freeResPanel" style="display:none;">
+      <div class="card">
+        <div class="hm-top"><h3>Free users &amp; results</h3><button class="btn" id="fr_refresh" style="flex:0 0 auto;padding:8px 14px;">Refresh</button></div>
+        <p class="hint" style="margin-top:2px">People who signed in with Google but are not members. A result is saved the first time someone finishes Today's 20 free questions or the Daily Diagnosis of a day.</p>
+        <div class="hm-grid" id="fr_stats"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h3>Results (newest 500)</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <select id="fr_kind"><option value="">All</option><option value="practice">Daily 20 questions</option><option value="clue">Daily Diagnosis</option></select>
+          <input type="text" id="fr_q" placeholder="Search email" style="flex:1;min-width:140px">
+          <button class="btn outline" id="fr_csv" style="flex:0 0 auto">Download CSV</button>
+        </div>
+        <div id="fr_list"><div class="empty">Loading…</div></div>
+      </div>
+    </div>
     <div id="statsPanel" style="display:none;">
       <div class="card">
         <h3>Visitor stats</h3>
@@ -1383,7 +1400,7 @@ window.addEventListener('fbReady', () => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      ['homePanel', 'bankPanel', 'paymentsPanel', 'resourcesPanel', 'bulkPanel', 'testsPanel', 'gtPanel', 'seriesPanel', 'cardsPanel', 'imgTestPanel', 'dropsPanel', 'samplePanel', 'gamesPanel', 'dailyPanel', 'statsPanel', 'mnPanel', 'lbPanel', 'newsPanel', 'counsellingPanel', 'tipsPanel', 'reportsPanel', 'resultsPanel', 'backupPanel', 'launchPanel', 'membersPanel', 'listPanel'].forEach(id => {
+      ['homePanel', 'bankPanel', 'paymentsPanel', 'resourcesPanel', 'bulkPanel', 'testsPanel', 'gtPanel', 'seriesPanel', 'cardsPanel', 'imgTestPanel', 'dropsPanel', 'samplePanel', 'gamesPanel', 'dailyPanel', 'statsPanel', 'freeResPanel', 'mnPanel', 'lbPanel', 'newsPanel', 'counsellingPanel', 'tipsPanel', 'reportsPanel', 'resultsPanel', 'backupPanel', 'launchPanel', 'membersPanel', 'listPanel'].forEach(id => {
         document.getElementById(id).style.display = (id === btn.dataset.panel) ? 'block' : 'none';
       });
       if (btn.dataset.panel === 'homePanel') loadHome();
@@ -1393,6 +1410,7 @@ window.addEventListener('fbReady', () => {
       if (btn.dataset.panel === 'mnPanel') loadMnAdmin();
       if (btn.dataset.panel === 'dailyPanel') loadDailyAdmin();
       if (btn.dataset.panel === 'statsPanel') loadStatsAdmin();
+      if (btn.dataset.panel === 'freeResPanel') freeResLoad();
       if (btn.dataset.panel === 'seriesPanel') loadSeriesAdmin();
       if (btn.dataset.panel === 'cardsPanel') loadCardDecks();
       if (btn.dataset.panel === 'lbPanel') loadLbTests();
@@ -4130,6 +4148,56 @@ function stSum(days, keys) {
 }
 function stPct(a, b) { return b ? Math.round(a / b * 100) + '%' : '-'; }
 function stAvg(a, b) { return b ? (a / b).toFixed(1) : '-'; }
+// ---- Free users and results (freeusers, freeattempts)
+const FRES = { rows: [], users: [] };
+const frDay = ms => new Date(ms + 19800000).toISOString().slice(0, 10);
+async function freeResLoad() {
+  const st = document.getElementById('fr_stats'), ls = document.getElementById('fr_list');
+  try {
+    const { db, collection, getDocs, query, orderBy, limit } = window.__fb;
+    const [us, at] = await Promise.all([getDocs(collection(db, 'freeusers')), getDocs(query(collection(db, 'freeattempts'), orderBy('createdAt', 'desc'), limit(500)))]);
+    FRES.users = []; us.forEach(d => { const x = d.data(); x.at = x.lastAt && x.lastAt.toMillis ? x.lastAt.toMillis() : 0; FRES.users.push(x); });
+    FRES.rows = []; at.forEach(d => { const x = d.data(); x.at = x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : 0; FRES.rows.push(x); });
+    const now = Date.now(), today = frDay(now), wk = now - 7 * 86400000;
+    const act = FRES.users.filter(u => u.at >= wk).length, actT = FRES.users.filter(u => frDay(u.at) === today).length;
+    const pr = FRES.rows.filter(r => r.kind === 'practice'), mk = FRES.rows.filter(r => r.kind === 'clue');
+    const avg = a => a.length ? Math.round(a.reduce((s, r) => s + (r.total ? r.score / r.total * 100 : 0), 0) / a.length) + '%' : '–';
+    const cards = [['Free users', FRES.users.length], ['Seen today', actT], ['Seen in 7 days', act], ['Daily 20 today', pr.filter(r => frDay(r.at) === today).length], ['Daily 20 (7 days)', pr.filter(r => r.at >= wk).length], ['Daily 20 avg score', avg(pr)], ['Daily Diagnosis plays', mk.length], ['Diagnosis solved', avg(mk)]];
+    st.innerHTML = '';
+    cards.forEach(c => { const d = mk_('div', 'hm-s'); d.appendChild(mk_('b', null, String(c[1]))); d.appendChild(mk_('span', null, c[0])); st.appendChild(d); });
+    freeResList();
+  } catch (e) { st.innerHTML = ''; st.appendChild(mk_('div', 'empty', 'Could not load: ' + e.message)); ls.innerHTML = ''; }
+}
+function mk_(t, c, x) { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+function freeResFiltered() {
+  const k = document.getElementById('fr_kind').value, q = document.getElementById('fr_q').value.trim().toLowerCase();
+  return FRES.rows.filter(r => (!k || r.kind === k) && (!q || String(r.email).toLowerCase().indexOf(q) > -1));
+}
+function freeResList() {
+  const ls = document.getElementById('fr_list'); ls.innerHTML = '';
+  const rows = freeResFiltered();
+  if (!rows.length) { ls.appendChild(mk_('div', 'empty', 'No results yet.')); return; }
+  rows.slice(0, 200).forEach(r => {
+    const d = mk_('div', 'bk-q');
+    d.appendChild(mk_('div', null, r.email));
+    const pc = r.total ? Math.round(r.score / r.total * 100) : 0;
+    d.appendChild(mk_('small', null, (r.kind === 'clue' ? 'Daily Diagnosis' : 'Daily 20') + ' · ' + r.title + ' · ' + r.score + '/' + r.total + ' (' + pc + '%) · wrong ' + r.wrong + ' · skipped ' + r.skipped + (r.kind === 'practice' ? ' · trap ' + r.trap + '/3' : '') + ' · ' + Math.round((r.secs || 0) / 60) + ' min · ' + new Date(r.at + 19800000).toISOString().slice(0, 16).replace('T', ' ')));
+    ls.appendChild(d);
+  });
+  if (rows.length > 200) ls.appendChild(mk_('p', 'hint', 'Showing 200 of ' + rows.length + '. Use search or download the CSV.'));
+}
+window.addEventListener('load', () => {
+  const g = id => document.getElementById(id);
+  if (g('fr_refresh')) g('fr_refresh').onclick = freeResLoad;
+  if (g('fr_kind')) g('fr_kind').onchange = freeResList;
+  if (g('fr_q')) g('fr_q').oninput = freeResList;
+  if (g('fr_csv')) g('fr_csv').onclick = () => {
+    const rows = freeResFiltered(); const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const csv = ['email,type,test,score,total,percent,wrong,skipped,trap,minutes,date'].concat(rows.map(r => [r.email, r.kind, r.title, r.score, r.total, r.total ? Math.round(r.score / r.total * 100) : 0, r.wrong, r.skipped, r.trap, Math.round((r.secs || 0) / 60), new Date(r.at + 19800000).toISOString().slice(0, 16)].map(esc).join(','))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'free-results.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+});
+
 async function loadStatsAdmin() {
   const status = document.getElementById('st_status'), body = document.getElementById('st_body');
   status.textContent = 'Loading...'; body.innerHTML = '';
@@ -4183,6 +4251,16 @@ async function loadStatsAdmin() {
     pk.forEach(n => { const p = pz[n] || {}; const a = Number(p.n) || 0, w = Number(p.w) || 0; h += '<tr style="border-bottom:1px solid #F6E3E9"><td style="padding:6px 4px">#' + n + '</td><td>' + a + '</td><td>' + w + ' (' + stPct(w, a) + ')</td></tr>'; });
     h += '</table></div><p class="hint">A puzzle with a low solved % is hard. Consider moving it later or making its clues clearer.</p>';
   }
+  // Traffic sources: links with ?src=name (visits) and how many of those visitors signed in with Gmail
+  const srcSum = (keys) => { const m = {}; keys.forEach(k => { const o = (days[k] || {}).src || {}; Object.keys(o).forEach(l => { const x = m[l] = m[l] || { v: 0, i: 0 }; x.v += Number(o[l].v) || 0; x.i += Number(o[l].i) || 0; }); }); return m; };
+  h += '<h4 style="margin:16px 0 6px">Traffic sources (links with ?src=)</h4><p class="hint" style="margin-top:0">Add <b>?src=name</b> to a link you post, for example <b>https://pptfmgehub.com/?src=reel-pace</b> or <b>https://pptfmgehub.com/study-tips?src=insta-bio</b>. Visits = people who opened the link. Sign-ins = those who later signed in with Gmail on the same phone. Use small letters, numbers and dashes. Counting started after this update.</p>';
+  [['Last 7 days', all.slice(-7)], ['All days kept', all]].forEach(sx => {
+    const m = srcSum(sx[1]), labs = Object.keys(m).sort((p, q) => m[q].v - m[p].v);
+    h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px"><tr style="text-align:left;border-bottom:1px solid #EBC9D3"><th style="padding:6px 4px">' + sx[0] + '</th><th>Visits</th><th>Sign-ins</th><th>Sign-in rate</th></tr>';
+    if (!labs.length) h += '<tr><td colspan="4" style="padding:6px 4px;color:#6B7280">No source links counted yet.</td></tr>';
+    labs.forEach(l => { h += '<tr style="border-bottom:1px solid #F6E3E9"><td style="padding:6px 4px"><b>' + l + '</b></td><td>' + m[l].v + '</td><td>' + m[l].i + '</td><td>' + stPct(m[l].i, m[l].v) + '</td></tr>'; });
+    h += '</table></div>';
+  });
   body.innerHTML = h;
   body.insertAdjacentHTML('beforeend', '<div id="st_prem"><p class="hint">Loading member games...</p></div>');
   loadGameStats();
@@ -5460,7 +5538,7 @@ async function rejectPayment(utr, p) {
     { t: '', items: [['homePanel', '🏠', 'Home'], ['paymentsPanel', '💳', 'Payments', 'pendingCount', 1]] },
     { t: 'ADD & PUBLISH', items: [['resourcesPanel', '➕', 'Add Resource'], ['dropsPanel', '🔥', 'Recent Drops'], ['testsPanel', '📝', 'Add Test'], ['gtPanel', '🏁', 'Real Test (GT)'], ['seriesPanel', '📚', 'Series'], ['cardsPanel', '🃏', 'Card Test'], ['imgTestPanel', '🖼️', 'Image Tests'], ['bankPanel', '❓', 'Question Bank'], ['gamesPanel', '🎮', 'Member Games'], ['mnPanel', '🧠', 'Mnemonics', 'mnCount']] },
     { t: 'FREE SECTION', items: [['samplePanel', '🧩', 'Daily 10, Match & home cards'], ['dailyPanel', '🩺', 'Daily Diagnosis'], ['tipsPanel', '💡', 'Study Tips']] },
-    { t: 'PEOPLE', items: [['membersPanel', '👥', 'Members'], ['resultsPanel', '📊', 'Results'], ['lbPanel', '🏆', 'Top 10'], ['reportsPanel', '🚩', 'Reports', 'repCount']] },
+    { t: 'PEOPLE', items: [['membersPanel', '👥', 'Members'], ['freeResPanel', '🙋', 'Free users & results'], ['resultsPanel', '📊', 'Results'], ['lbPanel', '🏆', 'Top 10'], ['reportsPanel', '🚩', 'Reports', 'repCount']] },
     { t: 'LIBRARY & SYSTEM', items: [['listPanel', '🗂️', 'All Resources'], ['statsPanel', '📈', 'Stats'], ['backupPanel', '💾', 'Backup'], ['launchPanel', '✅', 'Launch check']] }
   ];
   var QUICK = [

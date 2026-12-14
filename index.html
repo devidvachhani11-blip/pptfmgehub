@@ -3,6 +3,7 @@
 <head>
 <script>(function(){try{var p=localStorage.getItem("pptTheme");var d=p==="dark"||(p==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-eff",d?"dark":"light");}catch(e){}})();</script>
 <meta charset="UTF-8">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-7JTPVTWRSQ"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-7JTPVTWRSQ");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PPTFMGEHUB &middot; FMGE Premium</title>
 <meta name="description" content="FMGE Premium membership. One exam, one payment of 500 rupees. PDFs, tests and flash cards on your phone, with NEET PG Premium access included.">
@@ -2976,6 +2977,7 @@ onFbReady(() => {
       else { deviceState = { status: "ok", list: [], lastChange: 0 }; await loadPaymentInfo(user.email); }
     }
     membershipChecked = true;
+    try { fdTouch(); } catch (e) {}
     updateView();
     renderJoin();
     render();
@@ -4482,6 +4484,13 @@ async function trFinish(auto) {
   TR.prev = trSynthetic() ? null : lastAttemptOf(t.id);   // for "last time vs now" on the result screen
   TR.res = trCompute();
   if (t.sample) statPing("sd", { c: TR.res.c, n: TR.res.n, k: SMP.daily ? "d" : "s" });
+  if (t.sample && t.title === "Today's 20 free questions") {
+    try {
+      const by = {}; let tc = 0;
+      t.qs.forEach((q, i) => { const sj = q.s || "Mixed", x = by[sj] = by[sj] || { c: 0, n: 0 }; x.n++; if (TR.ans[i] === q.a) x.c++; if (q.t && TR.ans[i] === q.a) tc++; });
+      fdLog("practice", "d20-" + istDay(Date.now()), t.title, TR.res.c, TR.res.n, TR.res.w, TR.res.s, tc, by, TR.res.seconds);
+    } catch (e) {}
+  }
   trForget();
   TR.nbNote = t.practice ? practiceRecord(t, TR.ans) : (t.sample || t.duel) ? 0 : trSynthetic() ? nbPracticeDone(t, TR.ans) : 0;
   if (!trSynthetic()) nbRecordResult(t, TR.ans);
@@ -7286,6 +7295,7 @@ function dqLeft() {
   return h + "h " + String(m).padStart(2, "0") + "m";
 }
 function dqFinish(win) {
+  try { fdLog("clue", "clue-" + DQ.no, "Daily Diagnosis #" + DQ.no, win ? 1 : 0, 1, win ? 0 : 1, 0, 0, {}, 0); } catch (e) {}
   DQ.st.done = true; DQ.st.win = win; dqSave(); dqNoteDone(); statPing("dq", { w: win ? 1 : 0, g: win ? Math.max(1, Math.min(6, DQ.st.g.length)) : 6, p: DQ.no }); dqPaint(true);
 }
 function dqPaint(fresh) {
@@ -7402,6 +7412,48 @@ async function loadSample() {
   paintBeat(); paintStreak();
 }
 // Anonymous count for the admin Stats tab. No name, no email. Sent once a day per phone for each event.
+(function () {
+  // Traffic sources: a link with ?src=name counts one visit; when that visitor later signs in, one sign-in for that source.
+  try {
+    const sm = location.search.match(/[?&]src=([a-z0-9-]{2,60})/i);
+    if (sm) { localStorage.setItem("pptSrc", sm[1].toLowerCase()); try { if (!sessionStorage.getItem("pptSrcSent") && location.protocol.indexOf("http") === 0) { sessionStorage.setItem("pptSrcSent", "1"); fetch("/api/stat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ e: "sv", s: sm[1].toLowerCase() }), keepalive: true }).catch(() => {}); } } catch (e2) {} history.replaceState(null, "", location.pathname + location.search.replace(/([?&])src=[^&]*&?/, "$1").replace(/[?&]$/, "") + location.hash); }
+  } catch (e) {}
+})();
+(function () {
+  try {
+    if (location.protocol.indexOf("http") !== 0) return;
+    let n = 0;
+    const iv = setInterval(() => {
+      if (++n > 300) { clearInterval(iv); return; }
+      const lab = localStorage.getItem("pptSrc");
+      if (!lab || !window.__fb || !window.__fb.auth || !window.__fb.auth.currentUser) return;
+      clearInterval(iv);
+      try { localStorage.removeItem("pptSrc"); fetch("/api/stat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ e: "si", s: lab }), keepalive: true }).catch(() => {}); } catch (e) {}
+    }, 1500);
+  } catch (e) {}
+})();
+// ---- Free (Google sign-in) users: seen once a day, and the first result of each free day is saved for the admin (free results list) ----
+function fdEmail() { return String((currentUser && currentUser.email) || "").toLowerCase(); }
+function fdIsFree() { return !!(window.__fb && currentUser && currentUser.email && !isPaidMember && !isAdminUser()); }
+async function fdTouch() {
+  if (!fdIsFree()) return;
+  const day = String(istDay(Date.now())), k = "pptFree:" + fdEmail() + ":seen";
+  try { if (localStorage.getItem(k) === day) return; } catch (e) {}
+  try {
+    const { db, doc, setDoc, serverTimestamp } = window.__fb, email = fdEmail();
+    await setDoc(doc(db, "freeusers", email), { email, lastAt: serverTimestamp() }, { merge: true });
+    try { localStorage.setItem(k, day); } catch (e) {}
+  } catch (e) {}
+}
+async function fdLog(kind, ref, title, score, total, wrong, skipped, trap, by, secs) {
+  if (!fdIsFree()) return;
+  try {
+    const { db, doc, setDoc, serverTimestamp } = window.__fb, email = fdEmail();
+    const bb = {}; Object.keys(by || {}).slice(0, 30).forEach(k => { bb[String(k).replace(/[.~*\/\[\]]/g, " ").slice(0, 40)] = by[k]; });
+    ref = String(ref).replace(/[^A-Za-z0-9_-]/g, "-");
+    await setDoc(doc(db, "freeattempts", email + "__" + ref), { email, kind, ref, title: String(title).slice(0, 100), score, total, wrong, skipped, trap: trap || 0, by: bb, secs: secs || 0, mode: "instant", createdAt: serverTimestamp() });
+  } catch (e) { /* the second try of the same day is not saved: that is expected */ }
+}
 function statPing(e, data) {
   try {
     if (location.protocol.indexOf("http") !== 0) return;

@@ -300,7 +300,7 @@ async function hasPreview(request, env) {
   return !!m && sameText(m[1], await previewHash(env.PREVIEW_KEY));
 }
 // Cloudflare Web Analytics (free, no cookies). Counts page views on the public pages.
-const CF_BEACON = '';   // add your own Cloudflare Web Analytics script here if you want it
+const CF_BEACON = '<script async src="https://www.googletagmanager.com/gtag/js?id=G-7JTPVTWRSQ"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","G-7JTPVTWRSQ");</script>';   // Google Analytics (G-7JTPVTWRSQ) for every page this worker builds
 
 function soonPage(env, url) {
   const site = String(siteOf(env, url));
@@ -1567,6 +1567,14 @@ async function handleStat(request, env) {
     const x = d.f[n] = d.f[n] || { u: 0, t: 0, f: 0, s: 0 };
     if (b.e === 'ft') { x.t++; if (b.u === 1) x.u++; }
     else { const s = int(Math.round(Number(b.s)), 1, 999); if (s === null) return ok; x.f++; x.s += s; }
+  } else if (b.e === 'sv' || b.e === 'si') {
+    // traffic sources: sv = a visit that arrived with ?src=label, si = that visitor then signed in with Gmail
+    const lab = /^[a-z0-9-]{2,40}$/.test(String(b.s)) ? String(b.s) : null;
+    if (!lab) return ok;
+    d.src = d.src || {};
+    if (!d.src[lab] && Object.keys(d.src).length >= 40) return ok;
+    const x = d.src[lab] = d.src[lab] || { v: 0, i: 0 };
+    if (b.e === 'sv') x.v++; else x.i++;
   } else return ok;
   const keys = Object.keys(st.days).sort(); while (keys.length > 90) delete st.days[keys.shift()];
   const pk = Object.keys(st.puz).map(Number).sort((x, y) => x - y); while (pk.length > 400) delete st.puz[pk.shift()];
