@@ -182,6 +182,129 @@ async function handleGet(request, env, url) {
   return new Response(obj.body, { headers });
 }
 
+// Free PDFs: any signed-in user may read files under free-pdf/ only (premium files stay members-only)
+async function handleFreeFile(request, env, url) {
+  const user = await requireUser(request, env);
+  const key = cleanKey(url.searchParams.get('key'));
+  if (key.indexOf('free-pdf/') !== 0 || key.split('.').pop() !== 'pdf') throw new HttpError(404, 'File not found');
+  const obj = await env.FILES.get(key);
+  if (!obj) throw new HttpError(404, 'File not found');
+  const headers = new Headers();
+  headers.set('Content-Type', 'application/pdf');
+  headers.set('Cache-Control', 'private, no-store');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', 'sandbox');
+  headers.set('Content-Disposition', 'attachment');
+  return new Response(obj.body, { headers });
+}
+
+// ---------- Free flashcards: signed-in users may read only the 2 cards per series the site lists in Firestore sample/freecards ----------
+const freeCardsCache = { at: 0, keys: new Set() };
+async function freeCardKeys(env) {
+  if (Date.now() - freeCardsCache.at < 60 * 1000) return freeCardsCache.keys;
+  const res = await fetch('https://firestore.googleapis.com/v1/projects/' + env.PROJECT_ID + '/databases/(default)/documents/sample/freecards');
+  const keys = new Set();
+  if (res.status === 200) {
+    const f = ((await res.json()).fields) || {};
+    const ser = (f.series && f.series.arrayValue && f.series.arrayValue.values) || [];
+    ser.forEach(v => {
+      const m = (v.mapValue && v.mapValue.fields) || {};
+      const cs = (m.cards && m.cards.arrayValue && m.cards.arrayValue.values) || [];
+      cs.slice(0, 2).forEach(c => { const cf = (c.mapValue && c.mapValue.fields) || {}; if (cf.key && cf.key.stringValue) keys.add(cf.key.stringValue); });
+    });
+  } else if (res.status !== 404) throw new HttpError(502, 'Could not read the free cards');
+  freeCardsCache.at = Date.now(); freeCardsCache.keys = keys;
+  return keys;
+}
+async function handleFreeCard(request, env, url) {
+  await requireUser(request, env);
+  const key = cleanKey(url.searchParams.get('key'));
+  const ext = key.split('.').pop().toLowerCase();
+  if (RESERVED_PREFIXES.some(p => key.indexOf(p) === 0) || ['png', 'jpg', 'jpeg', 'webp'].indexOf(ext) === -1) throw new HttpError(404, 'File not found');
+  if (!(await freeCardKeys(env)).has(key)) throw new HttpError(404, 'File not found');
+  const obj = await env.FILES.get(key);
+  if (!obj) throw new HttpError(404, 'File not found');
+  return new Response(obj.body, { headers: { 'Content-Type': MIME[ext], 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
+}
+
+
+async function fsGetDoc(env, path) {
+  const res = await fetch('https://firestore.googleapis.com/v1/projects/' + env.PROJECT_ID + '/databases/(default)/documents/' + path);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Firestore ' + res.status);
+  return await res.json();
+}
+function fsVal(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return v.booleanValue;
+  if (v.arrayValue) return (v.arrayValue.values || []).map(fsVal);
+  if (v.mapValue) { const o = {}; Object.keys(v.mapValue.fields || {}).forEach(k => { o[k] = fsVal(v.mapValue.fields[k]); }); return o; }
+  return null;
+}
+
+function dropFaq(raw) {
+  return String(raw || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf('|'); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : null; }).filter(x => x && x[0] && x[1]).slice(0, 6);
+}
+function dropPreviews(raw) {
+  return String(raw || '').split('\n').map(l => l.trim()).filter(k => /^drop-previews\/[a-z0-9._-]+\.(png|jpg|jpeg|webp)$/i.test(k)).slice(0, 3);
+}
+const PV_CSS = '<style>.pvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:16px 0 6px}.pvs img{width:100%;height:auto;border-radius:10px;border:1px solid #e3e3e3;display:block;background:#f4f4f4}.pvn{font-size:12.5px;color:#666;margin:2px 0 12px}</style>';
+async function handleDropPreview(env, key) {
+  const k = decodeURIComponent(key || '');
+  if (!/^drop-previews\/[a-z0-9._-]+\.(png|jpg|jpeg|webp)$/i.test(k)) return new Response('Not found', { status: 404 });
+  const o = await env.FILES.get(k);
+  if (!o) return new Response('Not found', { status: 404 });
+  const ext = k.split('.').pop().toLowerCase();
+  return new Response(o.body, { headers: { 'Content-Type': ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
+}
+async function dropPage(env, url, slug) {
+  const site = siteOf(env, url);
+  const n = (await allPublished(env)).find(x => x.section === 'drops' && x.slug === slug);
+  if (!n) return dropNotFound(site);
+  const path = '/drops/' + n.slug;
+  const faq = dropFaq(n.faq);
+  const pv = dropPreviews(n.previews);
+  const others = (await allPublished(env)).filter(x => x.section === 'drops' && x.id !== n.id).slice(0, 4);
+  const body = '<div class="crumbs"><a href="/">Home</a> › <a href="/drops">Premium drops</a> › ' + h(clip(n.title, 50)) + '</div>' +
+    '<span class="pill g">Premium drop</span><span class="meta">' + (n.date ? 'Added: ' + h(niceDate(n.date)) : '') + '</span>' +
+    '<h1>' + h(n.title) + '</h1><p class="lead">' + h(n.summary) + '</p>' + (pv.length ? PV_CSS + '<div class="pvs">' + pv.map((k, i) => '<img src="/dp/' + h(k) + '" alt="' + h(clip(n.title, 70)) + ' preview page ' + (i + 1) + '" loading="' + (i ? 'lazy' : 'eager') + '" width="600" height="848">').join('') + '</div><p class="pvn">Free preview pages. The complete file is inside Premium.</p><div class="cta-row" style="margin-bottom:14px"><a class="btn" href="/#pricing">Go Premium</a><a class="btn" style="background:#fff" href="/?src=drop-' + h(n.slug) + '#freeHub">Try free first</a></div>' : '') + '<div class="body">' + renderBody(n.body) + '</div>' +
+    (faq.length ? '<h2>Frequently asked questions</h2>' + faq.map(f => '<p><strong>' + h(f[0]) + '</strong><br>' + h(f[1]) + '</p>').join('') : '') +
+    '<div class="cta"><b>Get the full resource in Premium</b><p>This page shows a short preview. The complete file, with the rest of the library, is inside PPTFMGEHUB Premium.</p><div class="cta-row"><a class="btn" href="/#pricing">Go Premium</a><a class="btn" style="background:#fff" href="/?src=drop-' + h(n.slug) + '#freeHub">Try free first</a></div></div>' +
+    (others.length ? '<h2>More Premium drops</h2>' + others.map(o => '<a class="item" href="/drops/' + h(o.slug) + '"><span class="pill g">Premium drop</span><b>' + h(o.title) + '</b><span class="s">' + h(clip(o.summary, 110)) + '</span></a>').join('') : '');
+  const ld = [{ '@context': 'https://schema.org', '@type': 'Article', headline: clip(n.title, 110), description: clip(n.summary, 200), image: pv.length ? pv.map(k => site + '/dp/' + k) : undefined, datePublished: n.date || undefined, dateModified: (n.updatedAt || n.date || '').slice(0, 10) || undefined, mainEntityOfPage: site + path, author: orgLd(site), publisher: orgLd(site) },
+    crumbLd(site, [['Home', '/'], ['Premium drops', '/drops'], [clip(n.title, 60), path]])];
+  if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(f => ({ '@type': 'Question', name: f[0], acceptedAnswer: { '@type': 'Answer', text: f[1] } })) });
+  return htmlResponse(shell(site, { title: clip(n.title, 60) + ' | PPTFMGEHUB', desc: clip(n.summary || n.title, 160), path, ogType: 'article', body, ld }));
+}
+async function dropsHubPage(env, url) {
+  const site = siteOf(env, url);
+  const list = (await allPublished(env)).filter(x => x.section === 'drops');
+  const faq = [
+    ['Where can I get FMGE PDFs and notes?', 'PPTFMGEHUB shares new high-yield PDFs and notes for FMGE. Each page here shows a free preview, and the complete files are inside Premium.'],
+    ['Is there anything free?', 'Yes. Sign in with Gmail on the home page for the free section: 20 practice questions every day, a weekly mock test and a new short high-yield PDF every week.'],
+    ['How often are new PDFs added?', 'New drops are added regularly. Premium members get more PDFs every week than the free section.'],
+    ['What are PYT sheets?', 'PYT means Previous Year Topics. A PYT sheet lists the topics FMGE asked most often in past years, with the key points to revise for each.']
+  ];
+  const body = '<div class="crumbs"><a href="/">Home</a> › Premium drops</div>' +
+    '<h1>FMGE PDFs, notes and high-yield sheets</h1>' +
+    '<p class="lead">Every new PDF and high-yield sheet we add for FMGE, with a free preview on each page. The complete files are inside PPTFMGEHUB Premium.</p>' +
+    (list.length ? list.map(n => '<a class="item" href="/drops/' + h(n.slug) + '"><span class="pill g">Premium drop</span><span class="meta">' + h(niceDate(n.date)) + '</span><b>' + h(n.title) + '</b><span class="s">' + h(clip(n.summary, 150)) + '</span></a>').join('') : '<p>New drops will appear here soon.</p>') +
+    '<h2>Frequently asked questions</h2>' + faq.map(f => '<p><strong>' + h(f[0]) + '</strong><br>' + h(f[1]) + '</p>').join('') +
+    '<div class="cta"><b>Want every PDF in one place?</b><p>Premium has the full library, question bank, tests and flashcards. Or start free with 20 questions a day.</p><div class="cta-row"><a class="btn" href="/#pricing">Go Premium</a><a class="btn" style="background:#fff" href="/#freeHub">Try free first</a></div></div>';
+  const ld = [crumbLd(site, [['Home', '/'], ['Premium drops', '/drops']]),
+    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(f => ({ '@type': 'Question', name: f[0], acceptedAnswer: { '@type': 'Answer', text: f[1] } })) }];
+  if (list.length) ld.push({ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: list.slice(0, 50).map((n, i) => ({ '@type': 'ListItem', position: i + 1, url: site + '/drops/' + n.slug, name: n.title })) });
+  return htmlResponse(shell(site, { title: 'FMGE PDFs, Notes & High-Yield Sheets | PPTFMGEHUB',
+    desc: 'FMGE PDFs, notes and high-yield PYT sheets with a free preview on every page. Full files inside PPTFMGEHUB Premium.', path: '/drops', noindex: !list.length, body, ld }));
+}
+function dropNotFound(site) {
+  return htmlResponse(shell(site, { title: 'Page not found | PPTFMGEHUB', desc: 'This page was not found.', path: '/', noindex: true,
+    body: '<h1>Page not found</h1><p class="lead">That page does not exist or is no longer published.</p><p><a href="/">Back to home</a></p>' }), 404);
+}
+
 async function handleUpload(request, env, url) {
   const user = await requireUser(request, env);
   if (!user.isAdmin) throw new HttpError(403, 'Admin only');
@@ -341,13 +464,14 @@ function decodeNews(doc) {
   const n = {
     id: doc.name.split('/').pop(), title: s('title'), slug: s('slug'), type: s('type') || 'update',
     category: s('category') || 'Other', summary: s('summary'), body: s('body'),
-    sourceUrl: s('sourceUrl'), sourceName: s('sourceName'), date,
+    sourceUrl: s('sourceUrl'), sourceName: s('sourceName'), date, faq: s('faq'), previews: s('previews'),
     pinned: !!(f.pinned && f.pinned.booleanValue),
     updatedAt: t('updatedAt') || t('createdAt') || (date ? date + 'T00:00:00Z' : '')
   };
   // Which page it belongs to: news, counselling or tips. Older items without the field are sorted by their type and category.
   const raw = s('section');
   if (n.type === 'tip' || raw === 'tips') n.section = 'tips';
+  else if (raw === 'drops') n.section = 'drops';
   else if (raw === 'news' || raw === 'counselling') n.section = raw;
   else if (n.slug === 'counselling') n.section = 'counselling';
   else if (n.type === 'guide') n.section = 'news';
@@ -494,6 +618,7 @@ function notFoundPage(site) {
     body: '<h1>Page not found</h1><p class="lead">That update does not exist or is no longer published.</p><p><a href="/news">See all updates</a></p>' }), 404);
 }
 function pathOf(n) {
+  if (n.section === 'drops') return '/drops/' + h(n.slug);
   if (n.section === 'tips') return '/study-tips/' + h(n.slug);
   if (n.section === 'counselling') return n.slug === 'counselling' ? '/counselling' : '/counselling/' + h(n.slug);
   return '/news/' + h(n.slug);
@@ -795,6 +920,8 @@ async function sitemapXml(env, url) {
     : [{ loc: '/', mod: '' }, { loc: '/terms', mod: '' }, { loc: '/privacy', mod: '' }, { loc: '/refund', mod: '' }, { loc: '/study-tips', mod: last(tips) }];
   if (!site.soon) { rows.push({ loc: '/sign', mod: '' }); signRows().forEach(x => rows.push({ loc: '/sign/' + x.slug, mod: '' })); }
   tips.forEach(n => rows.push({ loc: '/study-tips/' + n.slug, mod: (n.updatedAt || n.date || '').slice(0, 10) }));
+  if (everything.some(n => n.section === 'drops')) rows.push({ loc: '/drops', mod: (everything.filter(n => n.section === 'drops')[0].updatedAt || '').slice(0, 10) });
+  everything.filter(n => n.section === 'drops').forEach(n => rows.push({ loc: '/drops/' + n.slug, mod: (n.updatedAt || n.date || '').slice(0, 10) }));
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     rows.map(r => '<url><loc>' + h(site + r.loc) + '</loc>' + (r.mod ? '<lastmod>' + h(r.mod) + '</lastmod>' : '') + '</url>').join('\n') + '\n</urlset>';
   return new Response(xml, { status: 200, headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
@@ -1149,6 +1276,11 @@ async function handlePublic(request, env, url) {
   if (p === '/robots.txt') return robotsTxt(env, url);
   const site = siteOf(env, url);
   try {
+    if (p.startsWith('/dp/')) return await handleDropPreview(env, p.slice(4));
+    if (p === '/drops') return await cachedPage(request, FRESH_SECONDS, () => dropsHubPage(env, url));
+    const dm = /^\/drops\/([a-z0-9-]{3,80})$/.exec(p);
+    if (dm) return await cachedPage(request, FRESH_SECONDS, () => dropPage(env, url, dm[1]));
+    if (p.startsWith('/drops/')) return dropNotFound(site);
     if (p === '/sitemap.xml') return await cachedPage(request, FRESH_SECONDS, () => sitemapXml(env, url));
     if (p === '/api/news') return await cachedPage(request, 60, () => latestJson(env, url));
     if (POLICIES[p]) return await cachedPage(request, 3600, () => policyPage(env, url, p));
@@ -1609,6 +1741,8 @@ export default {
     }
     try {
       if (url.pathname === '/api/stat' && request.method === 'POST') return await handleStat(request, env);
+      if (url.pathname === '/api/free-file' && request.method === 'GET') return await handleFreeFile(request, env, url);
+      if (url.pathname === '/api/free-card' && request.method === 'GET') return await handleFreeCard(request, env, url);
       if (url.pathname === '/api/stats' && request.method === 'GET') return await handleStats(request, env);
       if (url.pathname === '/api/sample-card' && request.method === 'GET') return await handleSampleCard(env, url);
       if (url.pathname === '/api/file' && request.method === 'GET') return await handleGet(request, env, url);
