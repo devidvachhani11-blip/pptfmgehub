@@ -570,11 +570,10 @@
 
       <div class="card">
         <h3>Add questions</h3>
-        <label class="bk-l">Exam for the questions you add</label>
-        <select id="bk_addExam"><option value="FMGE">FMGE</option><option value="INICET">INICET</option></select>
+        <select id="bk_addExam" style="display:none"><option value="FMGE">FMGE</option></select>
         <label class="bk-l">1. Excel or CSV file</label>
         <input type="file" id="bk_xlfile" accept=".xlsx,.xls,.csv">
-        <p class="hint">First row = headings: Question, A, B, C, D, Answer, Explanation. Subject, Exam (FMGE or INICET), E, F and Tag are optional. A row with its own Exam uses it. Answer can be A to F or 1 to 6. <a href="#" id="bk_tpl">Download the template</a>.</p>
+        <p class="hint">First row = headings: Question, A, B, C, D, Answer, Explanation. Subject, E, F, Tag, Exam and Trap note are optional. Every question is saved as FMGE. Answer can be A to F or 1 to 6. <a href="#" id="bk_tpl">Download the template</a>.</p>
         <label class="bk-l">2. Paste questions (same format as Add Test; a Subject line is optional)</label>
         <textarea id="bk_paste" rows="6" placeholder="Q1. Question text&#10;A. ...&#10;B. ...&#10;Answer: B&#10;Explanation: ..."></textarea>
         <button class="btn teal" id="bk_pasteGo" style="margin-top:8px;">Check pasted questions</button>
@@ -604,6 +603,8 @@
       <div class="card">
         <h3>Browse the bank</h3>
         <div class="bk-grid"><div><select id="bk_fSubject"></select></div><div><input type="text" id="bk_fQ" placeholder="Search words"></div></div>
+        <div class="bk-grid" style="margin-top:10px"><div><button class="btn" id="bk_delShown" style="width:100%;background:#fff;color:#C0392B;border:1.5px solid #C0392B;">Delete all questions in this list</button></div><div><button class="btn" id="bk_delAll" style="width:100%;background:#C0392B;color:#fff;">Delete the whole bank</button></div></div>
+        <p class="hint">"This list" means the subject and search you chose above. After deleting, press "Update practice pool".</p>
         <div id="bk_list"></div>
       </div>
     </div>
@@ -669,7 +670,7 @@
         <select id="b_subject"><option value="">Choose a subject…</option></select>
 
         <label>Exam</label>
-        <select id="b_exam"><option value="FMGE">FMGE</option><option value="INICET">INICET</option></select>
+        <select id="b_exam"><option value="FMGE">FMGE</option></select>
 
         <label>Category</label>
         <select id="b_tab">
@@ -723,7 +724,7 @@
         <select id="t_subject"><option value="">Choose a subject…</option></select>
 
         <label>Exam</label>
-        <select id="t_exam"><option value="FMGE">FMGE</option><option value="INICET">INICET</option></select>
+        <select id="t_exam"><option value="FMGE">FMGE</option></select>
 
 
         <label>Mode</label>
@@ -855,7 +856,7 @@
         <label>Title</label>
         <input type="text" id="it_title" placeholder="e.g. Radiology Spotters 1">
         <label>Exam</label>
-        <select id="it_exam"><option value="FMGE">FMGE</option><option value="INICET">INICET</option></select>
+        <select id="it_exam"><option value="FMGE">FMGE</option></select>
         <label>Subject</label>
         <select id="it_subject"></select>
         <label>How it works</label>
@@ -1105,7 +1106,7 @@
         <label>Title</label>
         <input type="text" id="gt_title" placeholder="e.g. FMGE Grand Test 1">
         <label>Exam</label>
-        <select id="gt_exam"><option value="FMGE">FMGE</option><option value="INICET">INICET</option></select>
+        <select id="gt_exam"><option value="FMGE">FMGE</option></select>
         <label>Release on (optional)</label>
         <input type="datetime-local" id="gt_release">
         <label class="l-all" style="margin-top:6px"><input type="checkbox" id="gt_announce"> Post on Telegram when it goes live</label>
@@ -1296,7 +1297,7 @@
       <select id="r_subject"><option value="">Choose a subject…</option></select>
 
       <label>Exam</label>
-      <select id="r_exam"><option value="FMGE">FMGE</option><option value="INICET">INICET</option></select>
+      <select id="r_exam"><option value="FMGE">FMGE</option></select>
 
       <label>Tab</label>
       <select id="r_tab">
@@ -5543,7 +5544,7 @@ function qHash(q) { return 'q' + cyrb53((String(q.q) + '|' + (q.o || []).join('|
 function canonSubject(s) { s = String(s || '').trim(); const k = KNOWN_SUBJECTS_ADMIN.find(z => z.toLowerCase() === s.toLowerCase()); return k || s; }
 
 // rows: array of arrays (what a sheet gives). Returns { questions, errors }
-function normExam(v) { const t = String(v || '').toLowerCase().replace(/[^a-z]/g, ''); return t === 'inicet' ? 'INICET' : (t === 'neetpg' || t === 'neet' || t === 'fmge') ? 'FMGE' : ''; }
+function normExam(v) { const t = String(v || '').toLowerCase().replace(/[^a-z]/g, ''); return (t === 'inicet' || t === 'neetpg' || t === 'neet' || t === 'fmge') ? 'FMGE' : ''; }
 function rowsToQuestions(aoa, defSubject, subjectOptional) {
   const errors = [], questions = [];
   const cell = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
@@ -5668,6 +5669,28 @@ function renderBankList() {
   });
   if (rows.length > BANK.shown) { const b = mk('button', 'btn', 'Show more (' + (rows.length - BANK.shown) + ' left)'); b.onclick = () => { BANK.shown += 50; renderBankList(); }; el.appendChild(b); }
 }
+
+async function bankDeleteMany(rows, label) {
+  if (!rows.length) { showToast('Nothing to delete.', true); return; }
+  if (!confirm('Delete ' + rows.length + ' question(s) (' + label + ')? Tests that already use them are not changed. This cannot be undone.')) return;
+  if (rows.length > 20) { const t = prompt('Type DELETE to confirm removing ' + rows.length + ' questions.'); if (String(t || '').trim().toUpperCase() !== 'DELETE') { showToast('Cancelled.'); return; } }
+  try {
+    const { db, writeBatch, doc: dref } = window.__fb; let done = 0;
+    for (let i = 0; i < rows.length; i += 400) {
+      const wb = writeBatch(db); const part = rows.slice(i, i + 400);
+      part.forEach(x => wb.delete(dref(db, 'questions', x.id)));
+      await wb.commit(); done += part.length;
+      part.forEach(x => { delete BANK.byId[x.id]; });
+      const gone = {}; part.forEach(x => { gone[x.id] = 1; }); BANK.rows = BANK.rows.filter(r => !gone[r.id]);
+      showToast('Deleted ' + done + ' of ' + rows.length + '...');
+    }
+    renderBank(); showToast('Deleted ' + done + '. Now press "Update practice pool".'); ppStatus();
+  } catch (e) { showToast('Failed: ' + e.message, true); renderBank(); }
+}
+function bankShownRows() {
+  const sub = document.getElementById('bk_fSubject').value, w = document.getElementById('bk_fQ').value.trim().toLowerCase();
+  return BANK.rows.filter(x => (sub === '__all' || (x.s || 'No subject') === sub) && (!w || (x.q + ' ' + (x.o || []).join(' ')).toLowerCase().indexOf(w) > -1));
+}
 async function deleteBankQ(x) {
   if (!confirm('Delete this question from the bank? Tests that already use it are not changed.')) return;
   try { await window.__fb.deleteDoc(window.__fb.doc(window.__fb.db, 'questions', x.id)); BANK.rows = BANK.rows.filter(r => r.id !== x.id); delete BANK.byId[x.id]; renderBank(); showToast('Deleted. Press "Update practice pool" when you finish deleting.'); ppStatus(); }
@@ -5755,6 +5778,8 @@ function wireHomeBank() {
   document.getElementById('bk_pasteGo').addEventListener('click', bankFromPaste);
   ['pp_exNeet', 'pp_exInicet', 'pp_modes', 'pp_daily'].forEach(id => document.getElementById(id).addEventListener('change', ppSettingsChanged));
   document.getElementById('bk_fSubject').addEventListener('change', () => { BANK.shown = 50; renderBankList(); });
+  document.getElementById('bk_delShown').addEventListener('click', () => bankDeleteMany(bankShownRows(), 'this list'));
+  document.getElementById('bk_delAll').addEventListener('click', () => bankDeleteMany(BANK.rows.slice(), 'the whole bank'));
   document.getElementById('bk_fQ').addEventListener('input', () => { BANK.shown = 50; renderBankList(); });
 }
 

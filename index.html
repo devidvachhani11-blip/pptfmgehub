@@ -1184,7 +1184,7 @@
   .tr-opt.bad { border-color: var(--red); background: #FCEDEC; }
   .tr-opt.bad .l { background: var(--red); color: #fff; }
   .tr-opt:disabled { cursor: default; }
-  .tr-exp { background: #FBEFF3; border-left: 3px solid var(--navy); border-radius: 10px; padding: 13px 14px; font-size: 14px; line-height: 1.65; color: var(--ink); margin-top: 6px; overflow-wrap: anywhere; }
+  .tr-exp { background: #FBEFF3; border-left: 3px solid var(--navy); border-radius: 10px; padding: 14px 15px; font-size: 14.5px; line-height: 1.75; white-space: pre-line; color: var(--ink); margin-top: 6px; overflow-wrap: anywhere; }
   .tr-exp b { display: block; margin-bottom: 4px; color: #C8506F; font-size: 14.5px; }
   .tr-exp.bad { border-left-color: var(--red); }
   .tr-exp.bad b { color: var(--red); }
@@ -8240,7 +8240,7 @@ function paintPractice() {
     if (PR.trap) box.appendChild(libEl("p", "sub", "Only trap questions (NOT / EXCEPT and look-alike options). After each one you see the trick."));
   } else PR.trap = false;
   const row = libEl("div", "pr-row");
-  [10, 30, 50].forEach(n => { const bt = libEl("button", "pr-n" + (PR.n === n ? " on" : ""), String(n)); bt.type = "button"; bt.setAttribute("aria-label", n + " questions"); bt.onclick = () => { PR.n = n; try { localStorage.setItem("pptPrN", String(n)); } catch (e) {} paintPractice(); }; row.appendChild(bt); });
+  [10, 30, 50, 100].forEach(n => { const bt = libEl("button", "pr-n" + (PR.n === n ? " on" : ""), String(n)); bt.type = "button"; bt.setAttribute("aria-label", n + " questions"); bt.onclick = () => { PR.n = n; try { localStorage.setItem("pptPrN", String(n)); } catch (e) {} paintPractice(); }; row.appendChild(bt); });
   box.appendChild(row);
   if (PR.mode === "exam") box.appendChild(libEl("p", "sub", "Timed: 70 seconds for each question, like the real exam. +4 for a right answer, \u22121 for a wrong one."));
   const left = prLeft(), lim = ix.daily;
@@ -8286,7 +8286,7 @@ function igStart() {
   trFresh(); trStartTimer(); trRender();
 }
 async function prStart(n, mode) {
-  n = [10, 30, 50].indexOf(Number(n)) > -1 ? Number(n) : 30;
+  n = [10, 30, 50, 100].indexOf(Number(n)) > -1 ? Number(n) : 30;
   let timed = mode === "exam";
   if (!PR.index) { await prLoadIndex(); }
   const ix = PR.index;
