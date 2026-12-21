@@ -7485,7 +7485,6 @@ function mbNavPaint() {
   g("MY SPACE");
   it("progress", "chart", "Progress Report", "", () => setLibView("progress"));
   it("notebook", "note", "Mistake Notebook", NB.loaded ? (NB.items.filter(nbInEx).length || "") : "", () => setLibView("notebook"), true);
-  g("BONUS"); it("bonus", "bolt", "NEET PG Premium", "BONUS", () => window.open("https://pptneetpghub.com", "_blank", "noopener"), true);
   it("help", "plus", "Settings & Help", "", () => { const b = document.getElementById("libFilterBtn"); if (b) b.click(); });
   nav.scrollTop = keepTop;
   const hx = document.getElementById("mbHx");
