@@ -5280,7 +5280,7 @@ function trLap(end) {
 function trHasBlocks() { return !!(TR.t && TR.t.mode === "exam" && TR.t.blockSize > 0 && TR.blocks && TR.blocks.length); }
 function trMakeBlocks(t) {
   const out = [];
-  for (let st = 0, b = 0; st < t.qs.length; st += t.blockSize, b++) out.push({ name: (t.gt ? "Group " : "Block ") + String.fromCharCode(65 + b), from: st, to: Math.min(t.qs.length - 1, st + t.blockSize - 1), startAt: 0, endAt: 0, done: false, spent: 0, last: st });
+  for (let st = 0, b = 0; st < t.qs.length; st += t.blockSize, b++) out.push({ name: (t.gt ? "Part " : "Block ") + String.fromCharCode(65 + b), from: st, to: Math.min(t.qs.length - 1, st + t.blockSize - 1), startAt: 0, endAt: 0, done: false, spent: 0, last: st });
   return out;
 }
 function trBlockOf() { return trHasBlocks() && TR.blk >= 0 ? TR.blocks[TR.blk] : null; }
@@ -5342,7 +5342,7 @@ function trRenderGT() {
   const tot = nb * t.blockMinutes, totTxt = Math.floor(tot / 60) + " h " + (tot % 60) + " m";
   trOverlay().innerHTML = trTopHTML("") +
     '<div class="tr-body"><div class="tr-inner">' +
-      '<div class="blk-intro"><b>Real Test \u00B7 ' + t.qs.length + ' questions</b><p>' + nb + ' groups, one after the other. ' + t.blockMinutes + ' minutes for each group (' + totTxt + ' in all). Marking: +' + t.plus + ' for each correct answer, \u2212' + t.minus + ' for each wrong one, 0 if skipped. Once you submit a group, or its time ends, it locks. You cannot go back to it, and the next group stays hidden until you start it. Leaving the app does not stop the clock. Answers and explanations come after the whole test.</p></div>' +
+      '<div class="blk-intro"><b>Real Test \u00B7 ' + t.qs.length + ' questions</b><p>' + nb + ' parts, one after the other. ' + t.blockMinutes + ' minutes for each part (' + totTxt + ' in all). Marking: +' + t.plus + ' for each correct answer' + (t.minus > 0 ? ', \u2212' + t.minus + ' for each wrong one, 0 if skipped' : ', no negative marking, 0 for wrong or skipped') + '. Once you submit a part, or its time ends, it locks. You cannot go back to it, and the next part stays hidden until you start it. Take your break before you start Part B; its clock starts only when you press Start. Leaving the app does not stop the clock. Answers and explanations come after the whole test.</p></div>' +
       rows +
     '</div></div>' +
     '<div class="tr-foot"><button class="tr-btn ' + (all ? "pri" : "sec") + '" data-act="finish" style="flex:1">' + (all ? "See result" : "End test now") + '</button></div>';
@@ -5702,7 +5702,7 @@ async function trFinish(auto) {
   trLap(true);
   if (trHasBlocks()) {
     const open = TR.blocks.filter(b => !b.done).length;
-    if (!auto && open && !confirm("Finish the test now? " + open + (t.gt ? (open === 1 ? " group is" : " groups are") : (open === 1 ? " block is" : " blocks are")) + (t.gt ? " not finished. Their questions count as skipped and cannot be taken later." : " not finished. Its questions count as skipped."))) return;
+    if (!auto && open && !confirm("Finish the test now? " + open + (t.gt ? (open === 1 ? " part is" : " parts are") : (open === 1 ? " block is" : " blocks are")) + (t.gt ? " not finished. Their questions count as skipped and cannot be taken later." : " not finished. Its questions count as skipped."))) return;
     if (t.gt) gtApi("finish").catch(() => {});
     TR.blocks.forEach((b, bi) => trCloseBlock(bi, true));
   } else {
@@ -5877,7 +5877,7 @@ document.getElementById("trOverlay").addEventListener("click", (e) => {
   if (act === "blockstart") {
     const bi = Number(b.dataset.b), B = TR.blocks[bi];
     if (!B || B.done) return;
-    if (t.gt && bi !== TR.blocks.findIndex(x => !x.done)) { showToast("Groups open one after the other.", true); return; }
+    if (t.gt && bi !== TR.blocks.findIndex(x => !x.done)) { showToast("Parts open one after the other.", true); return; }
     const active = TR.blocks.findIndex(x => x.startAt && !x.done);
     if (active >= 0 && active !== bi) { showToast("Finish or resume " + TR.blocks[active].name + " first.", true); return; }
     if (!B.startAt) {
@@ -5954,7 +5954,7 @@ async function gtStartBlock(bi) {
     TR.blk = bi; TR.idx = Math.min(Math.max(B.last || B.from, B.from), B.to); TR.phase = "run"; TR.pal = false;
     trPersist(); trRenderRun();
   } catch (e) {
-    showToast(e.code === "order" ? "Groups open one after the other." : e.code === "finished" ? "This Real Test is finished." : "Could not start. Check your internet and try again.", true);
+    showToast(e.code === "order" ? "Parts open one after the other." : e.code === "finished" ? "This Real Test is finished." : "Could not start. Check your internet and try again.", true);
   }
 }
 async function gtResync() {                               // every minute: fix the phone clock against the server
@@ -8242,7 +8242,7 @@ function paintPractice() {
   const row = libEl("div", "pr-row");
   [10, 30, 50, 100].forEach(n => { const bt = libEl("button", "pr-n" + (PR.n === n ? " on" : ""), String(n)); bt.type = "button"; bt.setAttribute("aria-label", n + " questions"); bt.onclick = () => { PR.n = n; try { localStorage.setItem("pptPrN", String(n)); } catch (e) {} paintPractice(); }; row.appendChild(bt); });
   box.appendChild(row);
-  if (PR.mode === "exam") box.appendChild(libEl("p", "sub", "Timed: 70 seconds for each question, like the real exam. +4 for a right answer, \u22121 for a wrong one."));
+  if (PR.mode === "exam") box.appendChild(libEl("p", "sub", "Timed: 60 seconds for each question, like the real exam. +1 for a right answer and no negative marking."));
   const left = prLeft(), lim = ix.daily;
   if (lim > 0) box.appendChild(libEl("p", "sub", left > 0 ? "Today: " + (lim - left) + " of " + lim + " questions done. " + left + " left." : "You finished your " + lim + " practice questions for today. Come back tomorrow. Your Mistake notebook is always open."));
   const go = libEl("button", "pr-go", left > 0 ? "Start practice" : "Come back tomorrow"); go.type = "button"; go.disabled = !(left > 0); go.onclick = () => prStart(PR.n, PR.mode);
@@ -8315,9 +8315,9 @@ async function prStart(n, mode) {
     const take = Math.min(n, pool.length);
     const pick = prShuffle(pool.slice(0, take));
     prAddUsed(pick.length);
-    const mins = Math.ceil(pick.length * 70 / 60);
+    const mins = Math.ceil(pick.length * 60 / 60);
     TR.t = { id: "__practice__", practice: true, trapMode: !!PR.trap, slug: ent.slug, sel: "__all", nPick: n, pmode: timed ? "exam" : "instant",
-      title: (PR.trap ? "Trap Spotter" : "Practice") + " \u00B7 " + (!ix.legacy && ents.length > 1 ? ent.subject + " \u00B7 " : "") + pick.length + " questions", subject: "Mixed", mode: timed ? "exam" : "instant", duration: timed ? mins : 0, plus: timed ? 4 : 1, minus: timed ? 1 : 0,
+      title: (PR.trap ? "Trap Spotter" : "Practice") + " \u00B7 " + (!ix.legacy && ents.length > 1 ? ent.subject + " \u00B7 " : "") + pick.length + " questions", subject: "Mixed", mode: timed ? "exam" : "instant", duration: timed ? mins : 0, plus: 1, minus: 0,
       qs: pick.map(x => Object.assign({}, x.q, { s: x.subject })), origs: pick.map(x => x.q), refs: pick.map(x => x.ref) };
     TR.phase = "run"; TR.pal = false; TR.filter = "All"; TR.res = null; TR.prev = null; TR.blocks = []; TR.blk = -1;
     trFresh(); trStartTimer(); trRender();

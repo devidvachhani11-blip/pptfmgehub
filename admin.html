@@ -1102,7 +1102,7 @@
     <div id="gtPanel" style="display:none;">
       <div class="card">
         <h3>Real Test (GT style)</h3>
-        <p class="hint" style="margin-top:-6px">Full exam: 180 MCQs in 5 groups (A to E) of 36. 42 minutes per group, 3 h 30 m in all. +4 correct, &minus;1 wrong, 0 skipped. Maximum 720. Students cannot go back to a finished group or open the next one early.</p>
+        <p class="hint" style="margin-top:-6px">Full exam: 300 MCQs in 2 parts (Part A and Part B) of 150. 150 minutes per part, 5 hours in all. +1 for each correct answer, no negative marking. Maximum 300. Students cannot go back to a finished part or open the next one early. The break is the gap before they press Start on Part B.</p>
         <label>Title</label>
         <input type="text" id="gt_title" placeholder="e.g. FMGE Grand Test 1">
         <label>Exam</label>
@@ -1111,11 +1111,11 @@
         <input type="datetime-local" id="gt_release">
         <label class="l-all" style="margin-top:6px"><input type="checkbox" id="gt_announce"> Post on Telegram when it goes live</label>
 
-        <label style="margin-top:14px">Way 1: Excel file with all 180 questions</label>
+        <label style="margin-top:14px">Way 1: Excel file with all 300 questions</label>
         <input type="file" id="gt_xl" class="file-inp" accept=".xlsx,.xls,.csv">
-        <p class="hint">Headings in row 1: Subject (optional), Question, A, B, C, D, Answer, Explanation. Questions 1 to 36 go to Group A, 37 to 72 to Group B, and so on. They fill the 5 boxes below, so you can still change anything. <a href="#" id="gt_tpl">Download the template</a></p>
+        <p class="hint">Headings in row 1: Subject (optional), Question, A, B, C, D, Answer, Explanation. Questions 1 to 150 go to Part A and 151 to 300 to Part B. They fill the 2 boxes below, so you can still change anything. <a href="#" id="gt_tpl">Download the template</a></p>
 
-        <label style="margin-top:14px">Way 2: Paste each group in its own box (36 questions each)</label>
+        <label style="margin-top:14px">Way 2: Paste each part in its own box (150 questions each)</label>
         <p class="hint" style="margin-top:0">Same format as Add Test: Q1. question, options A to D, Answer: B, Explanation: ... You can use both ways together. An Excel file only replaces the boxes when you choose it.</p>
         <div id="gt_boxes"></div>
 
@@ -1125,7 +1125,7 @@
         <div class="img-chips" id="gt_imgList"></div>
 
         <div class="t-actions">
-          <button class="btn teal" id="gt_check">Final check (all 180)</button>
+          <button class="btn teal" id="gt_check">Final check (all 300)</button>
           <button class="btn outline" id="gt_clear">Clear all</button>
         </div>
         <div id="gt_preview" class="t-preview"></div>
@@ -3394,11 +3394,11 @@ async function saveDrops() {
 }
 
 // ---------- Real Test (GT style) ----------
-// 180 MCQs = 5 groups (A to E) x 36. 42 minutes per group, +4 / -1 / 0, maximum 720.
-// It is saved as a normal exam test with blockSize 36, blockMinutes 42 and gt: true.
-const GT = { groups: ['A', 'B', 'C', 'D', 'E'], per: 36, minutes: 42, plus: 4, minus: 1, files: [] };
+// 300 MCQs = 2 parts (A and B) x 150. 150 minutes per part, +1 / 0 / 0, maximum 300.
+// It is saved as a normal exam test with blockSize 150, blockMinutes 150 and gt: true.
+const GT = { groups: ['A', 'B'], per: 150, minutes: 150, plus: 1, minus: 0, files: [] };
 const GT_TOTAL = GT.groups.length * GT.per;
-const GT_META = GT_TOTAL + ' Qs \u00B7 5 groups \u00B7 3 h 30 m \u00B7 Real exam';
+const GT_META = GT_TOTAL + ' Qs \u00B7 2 parts \u00B7 5 h \u00B7 Real exam';
 const gtBox = (i) => document.getElementById('gt_box' + i);
 
 function gtPaint(i) {
@@ -3422,12 +3422,12 @@ function initGT() {
   GT.groups.forEach((g, i) => {
     const d = mk('div', 'gt-box');
     const head = mk('div', 'gt-head');
-    head.appendChild(mk('b', null, 'Group ' + g));
+    head.appendChild(mk('b', null, 'Part ' + g));
     const c = mk('span', 'gt-cnt', '0 / ' + GT.per); c.id = 'gt_cnt' + i; head.appendChild(c);
     d.appendChild(head);
     const ta = document.createElement('textarea');
     ta.id = 'gt_box' + i; ta.className = 't-area'; ta.rows = 6; ta.spellcheck = false;
-    ta.placeholder = 'Paste the ' + GT.per + ' questions of Group ' + g + ' here\nQ1. Question text\nA. ...\nB. ...\nC. ...\nD. ...\nAnswer: B\nExplanation: ...';
+    ta.placeholder = 'Paste the ' + GT.per + ' questions of Part ' + g + ' here\nQ1. Question text\nA. ...\nB. ...\nC. ...\nD. ...\nAnswer: B\nExplanation: ...';
     let t = null;
     ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { gtPaint(i); gtSaveDraft(); }, 400); });
     d.appendChild(ta);
@@ -3440,7 +3440,7 @@ function initGT() {
   document.getElementById('gt_title').addEventListener('input', gtSaveDraft);
   document.getElementById('gt_check').addEventListener('click', () => { const r = gtCheck(true); showToast(r.ok ? '\u2714 All ' + GT_TOTAL + ' questions are in the right format. You can publish.' : r.errors.length + (r.errors.length === 1 ? ' problem found.' : ' problems found.') + ' See the red box below.', !r.ok); });
   document.getElementById('gt_clear').addEventListener('click', () => {
-    if (GT.groups.some((g, i) => gtBox(i).value.trim()) && !confirm('Clear all 5 boxes?')) return;
+    if (GT.groups.some((g, i) => gtBox(i).value.trim()) && !confirm('Clear both boxes?')) return;
     gtFill([]); GT.files = []; paintImgChips(GT, document.getElementById('gt_imgList')); document.getElementById('gt_preview').innerHTML = '';
   });
   document.getElementById('gt_publish').addEventListener('click', gtPublish);
@@ -3449,7 +3449,7 @@ function initGT() {
   document.getElementById('gt_tpl').addEventListener('click', (e) => { e.preventDefault(); gtTemplate(); });
 }
 
-// Excel / CSV: the first 180 questions in order are cut into 5 groups of 36 and put into the boxes.
+// Excel / CSV: the first 300 questions in order are cut into 2 parts of 150 and put into the boxes.
 async function gtFromExcel(file) {
   if (!file) return;
   try {
@@ -3466,7 +3466,7 @@ async function gtFromExcel(file) {
     const texts = GT.groups.map((g, i) => questionsToText(qs.slice(i * GT.per, (i + 1) * GT.per)));
     gtFill(texts);
     gtCheck(true);
-    showToast(qs.length === GT_TOTAL && !errs.length ? '\u2714 180 questions read and split into 5 groups of 36.' : qs.length + ' questions read. Check the red box below.', qs.length !== GT_TOTAL || errs.length > 0);
+    showToast(qs.length === GT_TOTAL && !errs.length ? '\u2714 300 questions read and split into 2 parts of 150.' : qs.length + ' questions read. Check the red box below.', qs.length !== GT_TOTAL || errs.length > 0);
     if (errs.length || qs.length > GT_TOTAL) {
       const box = document.getElementById('gt_preview');
       const er = mk('div', 'pv bad'); er.appendChild(mk('b', null, 'Excel file notes:'));
@@ -3484,12 +3484,12 @@ async function gtTemplate() {
   catch (e) { bkDownload('real-test-template.csv', aoa.map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv'); showToast('Excel reader not available. Downloaded a CSV template instead.'); }
 }
 
-// The final check: every group must have exactly 36 questions, each with 4 options and a valid answer.
+// The final check: every part must have exactly 150 questions, each with 4 options and a valid answer.
 function gtCheck(show) {
   const out = { ok: false, questions: [], errors: [], groups: [], noSubject: 0 };
   const seen = new Map();
   GT.groups.forEach((g, gi) => {
-    const raw = gtBox(gi).value, name = 'Group ' + g;
+    const raw = gtBox(gi).value, name = 'Part ' + g;
     const r = parseQuestions(raw);
     const errs = [];
     if (!raw.trim()) errs.push(name + ': the box is empty');
@@ -3524,7 +3524,7 @@ function gtRenderCheck(out) {
   out.groups.forEach(g => sum.appendChild(mk('span', g.ok ? 'g-ok' : 'g-bad', (g.ok ? '\u2714 ' : '\u2718 ') + g.name + ': ' + g.n + ' / ' + GT.per)));
   box.appendChild(sum);
   if (out.ok) {
-    box.appendChild(mk('div', 'hint', 'Format check passed: every question has 4 options and an answer, and no question is repeated. 42 minutes per group, +4 / \u22121, maximum 720.' + (out.noSubject ? ' ' + out.noSubject + ' questions have no Subject line, so they show as Untagged in subject-wise progress.' : '')));
+    box.appendChild(mk('div', 'hint', 'Format check passed: every question has 4 options and an answer, and no question is repeated. 150 minutes per part, +1 for a correct answer, no negative marking, maximum 300.' + (out.noSubject ? ' ' + out.noSubject + ' questions have no Subject line, so they show as Untagged in subject-wise progress.' : '')));
   } else {
     const er = mk('div', 'pv bad');
     er.appendChild(mk('b', null, out.errors.length + (out.errors.length === 1 ? ' problem to fix:' : ' problems to fix:')));
@@ -3544,7 +3544,7 @@ async function gtPublish() {
   const res = gtCheck(true);
   if (!res.ok) { showToast('Publish stopped. Fix the problems in the red box first.', true); return; }
   if (JSON.stringify(res.questions).length > 900000) { showToast('This test is too large. Remove some long explanations.', true); return; }
-  if (!confirm('Publish "' + title + '"?\n\n180 questions, 5 groups of 36, 42 minutes each, +4 / \u22121.')) return;
+  if (!confirm('Publish "' + title + '"?\n\n300 questions, 2 parts of 150, 150 minutes each, +1 and no negative marking.')) return;
   const btn = document.getElementById('gt_publish');
   btn.disabled = true;
   let testRef = null, newKeys = [];
@@ -4285,7 +4285,7 @@ async function openEditTest(row) {
     const d = snap.data();
     ED.gt = !!d.gt;
     body.innerHTML = '';
-    if (ED.gt) body.appendChild(mk('p', 'hint', 'Real Test (GT): the structure is fixed. 180 questions in 5 groups of 36, 42 minutes per group, +4 / −1. You can change the title and the questions (keep exactly 180).'));
+    if (ED.gt) body.appendChild(mk('p', 'hint', 'Real Test (GT): the structure is fixed. 300 questions in 2 parts of 150, 150 minutes per part, +1 and no negative marking. You can change the title and the questions (keep exactly 300).'));
     body.appendChild(edField('Title', edInput('e_title', d.title || row.title)));
     body.appendChild(edField('Subject', edSelect('e_subject', subjectOptions(d.subject || row.subject), d.subject || row.subject)));
     body.appendChild(edField('Exam', edSelect('e_examType', ['FMGE'], row.exam === 'INICET' ? 'INICET' : 'FMGE')));
@@ -4437,7 +4437,7 @@ async function saveTestEdit() {
   canonQuestionSubjects(res.questions);
   const n = res.questions.length;
   if (ED.gt) {
-    if (n !== GT_TOTAL) throw soft('A Real Test needs exactly ' + GT_TOTAL + ' questions (5 groups of 36). You have ' + n + '.');
+    if (n !== GT_TOTAL) throw soft('A Real Test needs exactly ' + GT_TOTAL + ' questions (2 parts of 150). You have ' + n + '.');
     const bad = res.questions.findIndex(q => q.o.length !== 4);
     if (bad > -1) throw soft('Question ' + (bad + 1) + ' needs exactly 4 options.');
   }
