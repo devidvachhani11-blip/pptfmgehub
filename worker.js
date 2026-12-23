@@ -932,6 +932,7 @@ async function sitemapXml(env, url) {
   const rows = site.soon
     ? [{ loc: '/study-tips', mod: last(tips) }]
     : [{ loc: '/', mod: '' }, { loc: '/terms', mod: '' }, { loc: '/privacy', mod: '' }, { loc: '/refund', mod: '' }, { loc: '/study-tips', mod: last(tips) }];
+  if (!site.soon) { rows.push({ loc: '/calculators', mod: '' }); CALCS.forEach(c => rows.push({ loc: '/calculators/' + c.slug, mod: '' })); }
   if (!site.soon) { rows.push({ loc: '/sign', mod: '' }); signRows().forEach(x => rows.push({ loc: '/sign/' + x.slug, mod: '' })); }
   tips.forEach(n => rows.push({ loc: '/study-tips/' + n.slug, mod: (n.updatedAt || n.date || '').slice(0, 10) }));
   if (everything.some(n => n.section === 'drops')) rows.push({ loc: '/drops', mod: (everything.filter(n => n.section === 'drops')[0].updatedAt || '').slice(0, 10) });
@@ -1016,7 +1017,90 @@ const CALCS = [
     pearl: 'Know the five signs in the APGAR order and the groups 7 to 10, 4 to 6 and 0 to 3. Heart rate and respiration are the signs that guide resuscitation first.',
     faq: [['What does APGAR stand for?', 'Appearance, Pulse, Grimace, Activity and Respiration.'],
       ['When is the Apgar score taken?', 'At 1 minute and 5 minutes after birth.']] }
+  ,{ slug: 'child-pugh-score-calculator', name: 'Child-Pugh score', type: 'radio', unit: '',
+    title: 'Child-Pugh Score Calculator for Cirrhosis', short: 'Child-Pugh class A, B or C',
+    desc: 'Free Child-Pugh score calculator. Choose bilirubin, albumin, INR, ascites and encephalopathy to get the score and class A, B or C.',
+    lead: 'Choose one option in each of the five groups. The score and class appear below.',
+    groups: [
+      { l: 'Bilirubin (mg/dL)', n: 'b', o: [['Below 2', 1], ['2 to 3', 2], ['Above 3', 3]] },
+      { l: 'Albumin (g/dL)', n: 'a', o: [['Above 3.5', 1], ['2.8 to 3.5', 2], ['Below 2.8', 3]] },
+      { l: 'INR', n: 'i', o: [['Below 1.7', 1], ['1.7 to 2.3', 2], ['Above 2.3', 3]] },
+      { l: 'Ascites', n: 's', o: [['None', 1], ['Mild, or controlled with diuretics', 2], ['Moderate to severe, or refractory', 3]] },
+      { l: 'Hepatic encephalopathy', n: 'e', o: [['None', 1], ['Grade 1 to 2, or controlled with drugs', 2], ['Grade 3 to 4, or refractory', 3]] }],
+    what: ['The Child-Pugh score grades the severity of cirrhosis using five items: bilirubin, albumin, INR (or prothrombin time), ascites and encephalopathy. Each item scores 1 to 3, so the total runs from 5 to 15.',
+      'Class A is 5 to 6 (well compensated), class B is 7 to 9 (significant functional compromise) and class C is 10 to 15 (decompensated, poor outcome).',
+      'It is used to judge surgical risk in a cirrhotic patient and to guide transplant referral.'],
+    pearl: 'Remember the cut-offs 5 to 6, 7 to 9 and 10 to 15, and the five items: bilirubin, albumin, INR, ascites, encephalopathy. Child-Pugh class C is a high-risk patient for elective surgery.',
+    faq: [['What is the Child-Pugh score used for?', 'It grades the severity of cirrhosis and helps judge surgical risk and prognosis.'],
+      ['Which Child-Pugh score is class C?', 'A total of 10 to 15 points is class C.']] }
+  ,{ slug: 'alvarado-score-calculator', name: 'Alvarado score', type: 'check', unit: 'points',
+    title: 'Alvarado Score Calculator for Appendicitis', short: 'Alvarado (MANTRELS) score for appendicitis',
+    desc: 'Free Alvarado score calculator for acute appendicitis. Tick the MANTRELS features to get the score out of 10 and what it usually means.',
+    lead: 'Tick every feature that is present. The score and the usual next step appear below.',
+    fields: [
+      { l: 'Migration of pain to the right iliac fossa', s: 'Pain starts around the umbilicus and moves', v: 1 },
+      { l: 'Anorexia', s: 'Loss of appetite', v: 1 },
+      { l: 'Nausea or vomiting', s: 'Either one', v: 1 },
+      { l: 'Tenderness in the right iliac fossa', s: 'Counts 2 points', v: 2 },
+      { l: 'Rebound tenderness', s: 'Pain on release of pressure', v: 1 },
+      { l: 'Elevated temperature', s: 'Above 37.3 °C (99.1 °F)', v: 1 },
+      { l: 'Leucocytosis', s: 'White cell count above 10,000 per µL (counts 2 points)', v: 2 },
+      { l: 'Shift to the left', s: 'Neutrophils above 75%', v: 1 }],
+    what: ['The Alvarado score (MANTRELS) estimates the probability of acute appendicitis from eight features. Two items count 2 points (tenderness in the right iliac fossa and leucocytosis) and six count 1 point, so the maximum is 10.',
+      'Usual groups: 1 to 4 appendicitis unlikely, 5 to 6 possible (imaging such as ultrasound or CT helps), 7 to 8 probable, and 9 to 10 very probable. A score of 7 or more suggests high probability and surgical review.',
+      'Ultrasound is the first-line imaging in children, young women and pregnancy.'],
+    pearl: 'MANTRELS: Migration, Anorexia, Nausea, Tenderness (2), Rebound, Elevated temperature, Leucocytosis (2), Shift to left. A score of 7 or more means high probability.',
+    faq: [['What does MANTRELS stand for?', 'Migration of pain, Anorexia, Nausea or vomiting, Tenderness in the right iliac fossa, Rebound tenderness, Elevated temperature, Leucocytosis, and Shift to the left.'],
+      ['What is the maximum Alvarado score?', 'The maximum is 10 points.']] }
+  ,{ slug: 'bishop-score-calculator', name: 'Bishop score', type: 'radio', unit: '',
+    title: 'Bishop Score Calculator for Induction of Labour', short: 'Bishop score for cervical readiness',
+    desc: 'Free Bishop score calculator. Score dilatation, effacement, station, consistency and position to see if the cervix is favourable for induction.',
+    lead: 'Choose one option in each of the five groups. The score and the usual meaning appear below.',
+    groups: [
+      { l: 'Cervical dilatation', n: 'd', o: [['Closed', 0], ['1 to 2 cm', 1], ['3 to 4 cm', 2], ['5 cm or more', 3]] },
+      { l: 'Effacement', n: 'e', o: [['0 to 30%', 0], ['40 to 50%', 1], ['60 to 70%', 2], ['80% or more', 3]] },
+      { l: 'Station of the head', n: 's', o: [['−3', 0], ['−2', 1], ['−1 or 0', 2], ['+1 or +2', 3]] },
+      { l: 'Cervical consistency', n: 'c', o: [['Firm', 0], ['Medium', 1], ['Soft', 2]] },
+      { l: 'Cervical position', n: 'p', o: [['Posterior', 0], ['Mid-position', 1], ['Anterior', 2]] }],
+    what: ['The Bishop score judges how ready the cervix is for labour using dilatation, effacement, station, consistency and position. The total runs from 0 to 13.',
+      'A score of 8 or more is a favourable cervix, and induction is likely to succeed. A score of 5 or less is unfavourable, and the cervix is usually ripened first with a prostaglandin or a Foley catheter. 6 to 7 is intermediate.',
+      'The modified Bishop score (Calkins) uses only dilatation, cervical length, station and consistency, so use the version your exam expects.'],
+    pearl: 'Bishop 8 or more = favourable cervix, induce with oxytocin. Bishop 5 or less = unfavourable, ripen the cervix first (prostaglandin E2 or misoprostol, or Foley catheter).',
+    faq: [['What Bishop score is favourable?', 'A score of 8 or more means a favourable cervix, and induction is likely to succeed.'],
+      ['What do you do if the Bishop score is low?', 'Ripen the cervix first with a prostaglandin or a Foley catheter before oxytocin.']] }
 ];
+
+// ---------- Calculator pages: scoring table, "what the score means" table and extra questions (SEO content) ----------
+const CALC_RES = {
+  'curb-65-calculator': { h: 'What the CURB-65 score means', rows: [['0 to 1', 'Low risk', 'Usually outpatient treatment'], ['2', 'Moderate risk', 'Short inpatient stay or closely supervised treatment'], ['3 to 5', 'Severe pneumonia', 'Consider ICU care']] },
+  'wells-score-pulmonary-embolism-calculator': { h: 'What the Wells score means', rows: [['4 or less', 'PE unlikely (two-tier)', 'D-dimer is the usual next step'], ['Above 4', 'PE likely (two-tier)', 'CT pulmonary angiography (CTPA)'], ['Below 2', 'Low probability (three-tier)', ''], ['2 to 6', 'Moderate probability (three-tier)', ''], ['Above 6', 'High probability (three-tier)', '']] },
+  'glasgow-coma-scale-calculator': { h: 'What the GCS total means', rows: [['13 to 15', 'Mild', ''], ['9 to 12', 'Moderate', ''], ['3 to 8', 'Severe (coma)', 'Think about securing the airway']] },
+  'apgar-score-calculator': { h: 'What the Apgar score means', rows: [['7 to 10', 'Reassuring', 'Usually normal adaptation to life outside the womb'], ['4 to 6', 'Moderately low', 'The baby may need help with breathing or stimulation'], ['0 to 3', 'Very low', 'Needs immediate resuscitation']] },
+  'child-pugh-score-calculator': { h: 'What the Child-Pugh class means', rows: [['5 to 6', 'Class A', 'Well compensated'], ['7 to 9', 'Class B', 'Significant functional compromise'], ['10 to 15', 'Class C', 'Decompensated, poor outcome, high surgical risk']] },
+  'alvarado-score-calculator': { h: 'What the Alvarado score means', rows: [['1 to 4', 'Appendicitis unlikely', ''], ['5 to 6', 'Appendicitis possible', 'Imaging such as ultrasound or CT helps'], ['7 to 8', 'Appendicitis probable', 'Surgical review'], ['9 to 10', 'Appendicitis very probable', 'Surgical review']] },
+  'bishop-score-calculator': { h: 'What the Bishop score means', rows: [['8 or more', 'Favourable cervix', 'Induction is likely to succeed'], ['6 to 7', 'Intermediate', ''], ['5 or less', 'Unfavourable cervix', 'Ripen first with a prostaglandin or a Foley catheter']] }
+};
+const CALC_FAQ2 = {
+  'curb-65-calculator': [['Is CURB-65 used for hospital-acquired pneumonia?', 'No. It is meant for community-acquired pneumonia.'], ['What urea level counts in CURB-65?', 'Urea above 7 mmol/L (BUN above 19 mg/dL).'], ['What is CRB-65?', 'A version of the score without urea, so it can be used where blood tests are not available.']],
+  'wells-score-pulmonary-embolism-calculator': [['What is the investigation of choice for pulmonary embolism?', 'CT pulmonary angiography (CTPA).'], ['What is the next test if PE is unlikely on the Wells score?', 'A D-dimer is the usual next step.'], ['What is the most common ECG finding in PE?', 'Sinus tachycardia. The classic S1Q3T3 pattern is insensitive.']],
+  'glasgow-coma-scale-calculator': [['What is the highest GCS score?', '15, which is E4 V5 M6.'], ['Which part of the GCS predicts outcome best?', 'The best motor response.'], ['How should the GCS be written?', 'As its parts as well as the total, for example E3 V4 M5 = 12.']],
+  'apgar-score-calculator': [['What Apgar score is normal?', 'A score of 7 to 10 is reassuring.'], ['Should resuscitation wait for the Apgar score?', 'No. Start resuscitation when needed, without waiting for the 1-minute score.'], ['Which Apgar signs guide resuscitation first?', 'Heart rate and respiration.']],
+  'child-pugh-score-calculator': [['Which five items does the Child-Pugh score use?', 'Bilirubin, albumin, INR (or prothrombin time), ascites and hepatic encephalopathy.'], ['What is the range of the Child-Pugh score?', '5 to 15 points.'], ['Is Child-Pugh class C high risk for elective surgery?', 'Yes. Class C is a high-risk patient.']],
+  'alvarado-score-calculator': [['Which Alvarado items count 2 points?', 'Tenderness in the right iliac fossa and leucocytosis.'], ['Which Alvarado score suggests surgical review?', 'A score of 7 or more suggests a high probability of appendicitis.'], ['Which imaging is first line for suspected appendicitis in children, young women and pregnancy?', 'Ultrasound.']],
+  'bishop-score-calculator': [['What is the range of the Bishop score?', '0 to 13.'], ['What does a Bishop score of 6 to 7 mean?', 'It is intermediate, between an unfavourable and a favourable cervix.'], ['What is the modified Bishop score?', 'A version that uses only dilatation, cervical length, station and consistency.']]
+};
+const CALC_CSS2 = '.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 18px}.ctbl{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #F1D3DC}.ctbl th{background:#2A292F;color:#fff;text-align:left;padding:9px 10px;font-size:13px;vertical-align:bottom}.ctbl td{padding:9px 10px;border-top:1px solid #F6E6EB;vertical-align:top;line-height:1.4;word-break:normal;overflow-wrap:normal;hyphens:none}.ctbl th:last-child,.ctbl td:last-child.pt{white-space:nowrap;width:1%;text-align:center}.ctbl td.sc{white-space:nowrap;font-weight:700;color:#0B6F66}.ctbl td.it{font-weight:700;color:#0B6F66;width:34%}@media(max-width:480px){.ctbl{font-size:13px}.ctbl th,.ctbl td{padding:8px 7px}}';
+function calcScoreTable(c) {
+  const rows = c.type === 'check'
+    ? c.fields.map(f => '<tr><td class="it">' + h(f.l) + '</td><td>' + h(f.s) + '</td><td class="pt">' + (f.v > 0 ? '+' + f.v : '0') + '</td></tr>').join('')
+    : c.groups.map(g => g.o.map((o, i) => '<tr><td class="it">' + (i === 0 ? h(g.l) : '') + '</td><td>' + h(o[0]) + '</td><td class="pt">' + o[1] + '</td></tr>').join('')).join('');
+  return '<h2>How the ' + h(c.name) + ' is calculated</h2><div class="tw"><table class="ctbl"><tr><th>' + (c.type === 'check' ? 'Item' : 'Parameter') + '</th><th>' + (c.type === 'check' ? 'Detail' : 'Finding') + '</th><th>Points</th></tr>' + rows + '</table></div>';
+}
+function calcResTable(c) {
+  const r = CALC_RES[c.slug]; if (!r) return '';
+  return '<h2>' + h(r.h) + '</h2><div class="tw"><table class="ctbl"><tr><th>Score</th><th>Meaning</th><th>Usual next step</th></tr>' +
+    r.rows.map(x => '<tr><td class="sc">' + h(x[0]) + '</td><td>' + h(x[1]) + '</td><td>' + h(x[2] || '-') + '</td></tr>').join('') + '</table></div>';
+}
 const CALC_CSS = '.calc{margin:18px 0}.copt{display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid #F1D3DC;border-radius:14px;padding:13px 14px;margin-bottom:9px;cursor:pointer;-webkit-tap-highlight-color:transparent}.copt.on{border-color:#0F8F83;background:#EAF7F4}.copt input{width:20px;height:20px;accent-color:#0F8F83;flex:none;margin:0}.copt span{flex:1;min-width:0}.copt b{display:block;font-size:15px;color:#2A292F}.copt em{display:block;font-style:normal;font-size:12.5px;color:#857A81;margin-top:1px}.copt i{font-style:normal;font-weight:700;font-size:13px;color:#0B6F66;background:#DDF3EF;border-radius:10px;padding:2px 9px;flex:none}fieldset.cgrp{border:0;margin:0 0 16px;padding:0;min-width:0}fieldset.cgrp legend{font-weight:700;color:#2A292F;font-size:15px;margin-bottom:8px;padding:0}.cres{position:sticky;bottom:10px;background:#2A292F;color:#fff;border-radius:18px;padding:16px 18px;margin:16px 0;box-shadow:0 10px 28px rgba(42,41,47,.3)}.cres .sc{font-size:38px;font-weight:800;line-height:1;color:#F9CBD7}.cres .sc small{font-size:15px;color:#CDBFC6;font-weight:600;margin-left:6px}.cres .lv{font-weight:700;font-size:16px;margin-top:6px}.cres p{margin:4px 0 0;font-size:14px;color:#C5CFE2}.cres .rs{margin-top:10px;background:transparent;border:1.5px solid rgba(255,255,255,.35);color:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}.pearlbox{background:#FFF0F4;border:1px solid #EADFC0;border-left:4px solid #F2A0B5;border-radius:12px;padding:12px 14px;margin:18px 0;font-size:15px}.disc{font-size:12.5px;color:#857A81;margin:14px 0}.cgrid{display:grid;gap:10px}';
 const CALC_JS = `(function(){var root=document.getElementById('calc');if(!root)return;var kind=root.getAttribute('data-calc');var out=document.getElementById('cres');
 function f(n){return (Math.round(n*10)/10).toString();}
@@ -1030,9 +1114,12 @@ function upd(){paint();
 if(kind==='curb-65'){var s=sum();var lv,tx;if(s<=1){lv='Low risk';tx='Usually outpatient treatment.';}else if(s===2){lv='Moderate risk';tx='Short inpatient stay or closely supervised treatment.';}else{lv='Severe pneumonia';tx='Consider ICU care.';}show(f(s),5,lv,tx);}
 else if(kind==='wells-pe'){var w=sum();var two=w>4?'PE likely. Go to CT pulmonary angiography (CTPA).':'PE unlikely. D-dimer is the usual next step.';var three=w<2?'Low':(w<=6?'Moderate':'High');show(f(w),12.5,w>4?'PE likely':'PE unlikely',two+' Three-tier group: '+three+' probability.');}
 else if(kind==='gcs'){var e=pick('e'),v=pick('v'),m=pick('m');if(e===null||v===null||m===null){wait('Choose one option in each of the three groups.');return;}var g=e+v+m;var lv2=g>=13?'Mild':(g>=9?'Moderate':'Severe (coma)');var tx2='E'+e+' V'+v+' M'+m+' = '+g+'.'+(g<=8?' A GCS of 8 or less is the classic point to think about securing the airway.':'');show(g,15,lv2,tx2);}
-else if(kind==='apgar'){var ks=['a','p','g','c','r'],t=0;for(var k=0;k<ks.length;k++){var x=pick(ks[k]);if(x===null){wait('Choose one option in each of the five groups.');return;}t+=x;}var lv3=t>=7?'Reassuring':(t>=4?'Moderately low':'Very low');var tx3=t>=7?'Usually normal adaptation to life outside the womb.':(t>=4?'The baby may need help with breathing or stimulation.':'Needs immediate resuscitation.');show(t,10,lv3,tx3);}}
+else if(kind==='apgar'){var ks=['a','p','g','c','r'],t=0;for(var k=0;k<ks.length;k++){var x=pick(ks[k]);if(x===null){wait('Choose one option in each of the five groups.');return;}t+=x;}var lv3=t>=7?'Reassuring':(t>=4?'Moderately low':'Very low');var tx3=t>=7?'Usually normal adaptation to life outside the womb.':(t>=4?'The baby may need help with breathing or stimulation.':'Needs immediate resuscitation.');show(t,10,lv3,tx3);}
+else if(kind==='child-pugh'){var kc=['b','a','i','s','e'],tc=0;for(var m=0;m<kc.length;m++){var y=pick(kc[m]);if(y===null){wait('Choose one option in each of the five groups.');return;}tc+=y;}var lc=tc<=6?'Class A':(tc<=9?'Class B':'Class C');var xc=tc<=6?'Well-compensated liver disease.':(tc<=9?'Significant functional compromise.':'Decompensated disease with a poor outcome. High risk for elective surgery.');show(tc,15,lc,xc);}
+else if(kind==='alvarado'){var av=sum();var la=av<=4?'Appendicitis unlikely':(av<=6?'Appendicitis possible':(av<=8?'Appendicitis probable':'Appendicitis very probable'));var xa=av<=4?'Observe, and re-examine if symptoms continue.':(av<=6?'Imaging (ultrasound or CT) helps to decide.':'High probability. Surgical review is usually needed.');show(f(av),10,la,xa);}
+else if(kind==='bishop'){var kb=['d','e','s','c','p'],tb=0;for(var n=0;n<kb.length;n++){var z=pick(kb[n]);if(z===null){wait('Choose one option in each of the five groups.');return;}tb+=z;}var lb=tb>=8?'Favourable cervix':(tb>=6?'Intermediate':'Unfavourable cervix');var xb=tb>=8?'Induction is likely to succeed.':(tb>=6?'Induction may work. Consider ripening.':'Ripen the cervix first (prostaglandin or Foley catheter).');show(tb,13,lb,xb);}}
 root.addEventListener('change',upd);root.addEventListener('click',function(ev){var l=ev.target.closest&&ev.target.closest('.copt');if(l)setTimeout(upd,0);});upd();})();`;
-const CALC_KIND = { 'curb-65-calculator': 'curb-65', 'wells-score-pulmonary-embolism-calculator': 'wells-pe', 'glasgow-coma-scale-calculator': 'gcs', 'apgar-score-calculator': 'apgar' };
+const CALC_KIND = { 'curb-65-calculator': 'curb-65', 'wells-score-pulmonary-embolism-calculator': 'wells-pe', 'glasgow-coma-scale-calculator': 'gcs', 'apgar-score-calculator': 'apgar', 'child-pugh-score-calculator': 'child-pugh', 'alvarado-score-calculator': 'alvarado', 'bishop-score-calculator': 'bishop' };
 function calcFormHtml(c) {
   const pt = (v) => (v > 0 ? '+' + v : '0');
   if (c.type === 'check') {
@@ -1051,11 +1138,11 @@ function calcNotFound(site) {
 async function calcIndexPage(env, url) {
   const site = siteOf(env, url);
   const body = '<div class="crumbs"><a href="/">Home</a> › Calculators</div><h1>Free medical score calculators</h1>' +
-    '<p class="lead">Quick calculators for scores that FMGE ask again and again. They work on your phone, with no sign-in.</p>' +
+    '<p class="lead">Quick calculators for scores that FMGE asks again and again. They work on your phone, with no sign-in.</p>' +
     CALCS.map(c => '<a class="item" href="/calculators/' + c.slug + '"><span class="pill t">Calculator</span><b>' + h(c.title) + '</b><span class="s">' + h(c.desc) + '</span></a>').join('') +
     '<p class="disc">' + h(CALC_DISCLAIMER) + '</p>' + calcCta();
-  return htmlResponse(shell(site, { title: 'Free Medical Score Calculators: CURB-65, Wells, GCS, Apgar | PPTFMGEHUB',
-    desc: 'Free calculators for CURB-65, Wells score for PE, Glasgow Coma Scale and Apgar score. Made for FMGE revision.', path: '/calculators', body,
+  return htmlResponse(shell(site, { title: 'Free Medical Score Calculators: Child-Pugh, Alvarado, Bishop, CURB-65, Wells, GCS, Apgar | PPTFMGEHUB',
+    desc: 'Free calculators for Child-Pugh, Alvarado, Bishop, CURB-65, Wells score for PE, Glasgow Coma Scale and Apgar score. Made for FMGE revision.', path: '/calculators', body,
     ld: [crumbLd(site, [['Home', '/'], ['Calculators', '/calculators']])] }));
 }
 async function calcPage(env, url, slug) {
@@ -1064,19 +1151,23 @@ async function calcPage(env, url, slug) {
   if (!c) return calcNotFound(site);
   const path = '/calculators/' + c.slug;
   const others = CALCS.filter(x => x.slug !== c.slug);
-  const body = '<style>' + CALC_CSS + '</style><div class="crumbs"><a href="/">Home</a> › <a href="/calculators">Calculators</a> › ' + h(c.name) + '</div>' +
+  const faqAll = c.faq.concat(CALC_FAQ2[c.slug] || []);
+  const body = '<style>' + CALC_CSS + CALC_CSS2 + '</style><div class="crumbs"><a href="/">Home</a> › <a href="/calculators">Calculators</a> › ' + h(c.name) + '</div>' +
     '<span class="pill t">Calculator</span><h1>' + h(c.title) + '</h1><p class="lead">' + h(c.lead) + '</p>' +
     '<div class="calc" id="calc" data-calc="' + CALC_KIND[c.slug] + '">' + calcFormHtml(c) + '</div>' +
     '<div class="cres" id="cres" aria-live="polite"></div>' +
     '<p class="disc">' + h(CALC_DISCLAIMER) + '</p>' +
     '<div class="body"><h2>About the ' + h(c.name) + '</h2>' + c.what.map(t => '<p>' + h(t) + '</p>').join('') + '</div>' +
     '<div class="pearlbox"><b>FMGE pearl:</b> ' + h(c.pearl) + '</div>' +
-    '<div class="body"><h2>Common questions</h2>' + c.faq.map(q => '<p><b>' + h(q[0]) + '</b><br>' + h(q[1]) + '</p>').join('') + '</div>' +
+    '<div class="body">' + calcScoreTable(c) + calcResTable(c) + '</div>' +
+    '<div class="body"><h2>Common questions</h2>' + faqAll.map(q => '<p><b>' + h(q[0]) + '</b><br>' + h(q[1]) + '</p>').join('') + '</div>' +
+    '<p class="disc">Revising for the exam? See <a href="/study-tips">FMGE study tips</a> and the <a href="/#freeHub">free daily questions</a>.</p>' +
     calcCta() + '<h2>More calculators</h2>' + others.map(o => '<a class="item" href="/calculators/' + o.slug + '"><b>' + h(o.title) + '</b><span class="s">' + h(o.short) + '</span></a>').join('') +
     '<script>' + CALC_JS + '</script>';
   return htmlResponse(shell(site, { title: c.title + ' | PPTFMGEHUB', desc: c.desc, path, body,
     ld: [crumbLd(site, [['Home', '/'], ['Calculators', '/calculators'], [c.name, path]]),
-      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map(q => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } })) }] }));
+      { '@context': 'https://schema.org', '@type': 'MedicalWebPage', name: c.title, url: site + path, description: c.desc, audience: { '@type': 'EducationalAudience', educationalRole: 'student' }, about: { '@type': 'MedicalEntity', name: c.name }, mainEntity: { '@type': 'WebApplication', name: c.title, applicationCategory: 'EducationalApplication', operatingSystem: 'Any (web browser)', url: site + path, isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' } } },
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqAll.map(q => ({ '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } })) }] }));
 }
 
 
@@ -1299,6 +1390,10 @@ async function handlePublic(request, env, url) {
     if (p === '/api/news') return await cachedPage(request, 60, () => latestJson(env, url));
     if (POLICIES[p]) return await cachedPage(request, 3600, () => policyPage(env, url, p));
     if (!site.soon) {
+      if (p === '/calculators') return await cachedPage(request, 3600, () => calcIndexPage(env, url));
+      const km = /^\/calculators\/([a-z0-9-]{3,80})$/.exec(p);
+      if (km) return await cachedPage(request, 600, () => calcPage(env, url, km[1]));
+      if (p.startsWith('/calculators/')) return calcNotFound(site);
       if (p === '/sign') return await cachedPage(request, 3600, () => signIndexPage(env, url));
       const sgm = /^\/sign\/([a-z0-9-]{3,80})$/.exec(p);
       if (sgm) return await cachedPage(request, 3600, () => signPage(env, url, sgm[1]));
