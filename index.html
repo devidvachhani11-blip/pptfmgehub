@@ -39,7 +39,8 @@
   window.__IS_IOS = IS_IOS;
   const firebaseConfig = {
     apiKey: "AIzaSyAalkg7axxohxrlla4UokG_8HSGHRlpMu8",
-    authDomain: "pptfmgehub.firebaseapp.com",
+    // iPhone/iPad: Safari blocks the cross-site storage the Google sign-in needs, so there we use our own domain (the Worker passes /__/auth/* through to Firebase).
+    authDomain: (IS_IOS && /(^|\.)pptfmgehub\.com$/.test(location.hostname)) ? location.host : "pptfmgehub.firebaseapp.com",
     projectId: "pptfmgehub",
     storageBucket: "pptfmgehub.firebasestorage.app",
     messagingSenderId: "163137976881",
