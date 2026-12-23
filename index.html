@@ -3078,18 +3078,21 @@ async function checkMembership(email) { return loadMembership(email); }
 
 // ---- devices: each member can use a limited number of registered devices ----
 function getDeviceId() {
-  try {
-    let id = localStorage.getItem("pptDeviceId");
-    if (!id) {
-      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-        : "d" + Date.now().toString(16) + "-" + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
-      localStorage.setItem("pptDeviceId", id);
-    }
-    return id;
-  } catch (e) {
-    window.__devFallback = window.__devFallback || "dfb-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
-    return window.__devFallback;
+  // The ID is kept in localStorage AND a long-life cookie, so clearing only one of them does not make this phone a "new device".
+  let ls = "", ck = "";
+  try { ls = localStorage.getItem("pptDeviceId") || ""; } catch (e) {}
+  try { const m = /(?:^|;\s*)pptDeviceId=([A-Za-z0-9-]{16,64})/.exec(document.cookie || ""); ck = m ? m[1] : ""; } catch (e) {}
+  const ok = (v) => /^[A-Za-z0-9-]{16,64}$/.test(v || "");
+  let id = ok(ls) ? ls : (ok(ck) ? ck : "");
+  if (!id) {
+    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : "d" + Date.now().toString(16) + "-" + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
+    if (!ok(id)) id = "d" + Date.now().toString(16) + "-" + Math.random().toString(16).slice(2, 14) + "00000000";
   }
+  if (ls !== id) { try { localStorage.setItem("pptDeviceId", id); } catch (e) {} }
+  if (ck !== id) { try { document.cookie = "pptDeviceId=" + id + "; max-age=31536000; path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); } catch (e) {} }
+  if (!ls && !ck && !window.__devMemo) window.__devMemo = id;
+  return window.__devMemo && !ok(ls) && !ok(ck) ? window.__devMemo : id;
 }
 function deviceLabel() {
   const ua = navigator.userAgent || "";
@@ -3123,8 +3126,17 @@ async function ensureDevice(pre) {
     const id = getDeviceId(), now = Date.now();
     const mine = list.find(d => d.id === id);
     const save = () => setDoc(ref, { email, list, lastChange: data.lastChange || 0, updatedAt: serverTimestamp() });
+    // A phone whose browser data was cleared comes back with a new ID but the same browser and system.
+    // If an older entry with the same label has not been used for 3 hours, this is that phone: replace it instead of counting a new device.
+    const label = deviceLabel();
+    const stale = mine ? null : list.filter(d => d.label === label && now - (d.lastSeen || 0) > 3 * 3600 * 1000).sort((a, b) => (a.lastSeen || 0) - (b.lastSeen || 0))[0];
     if (mine) {
-      if (now - (mine.lastSeen || 0) > 6 * 3600 * 1000) { mine.lastSeen = now; save().catch(() => {}); }
+      if (now - (mine.lastSeen || 0) > 3600 * 1000) { mine.lastSeen = now; save().catch(() => {}); }
+      deviceState = { status: "ok", list, lastChange: data.lastChange || 0 };
+    } else if (stale) {
+      const k = list.indexOf(stale);
+      list[k] = { id, label, firstSeen: stale.firstSeen || now, lastSeen: now };
+      await save();
       deviceState = { status: "ok", list, lastChange: data.lastChange || 0 };
     } else if (list.length < DEVICE_LIMIT) {
       list.push({ id, label: deviceLabel(), firstSeen: now, lastSeen: now });

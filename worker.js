@@ -248,6 +248,14 @@ function fsVal(v) {
 function dropFaq(raw) {
   return String(raw || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf('|'); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : null; }).filter(x => x && x[0] && x[1]).slice(0, 6);
 }
+// Free MCQs on a drop page. Saved by the admin as JSON text: [{q, o:[...], a:index, e}]. Up to 10 are shown.
+function dropMcqs(raw) {
+  let arr = [];
+  try { arr = JSON.parse(String(raw || '[]')); } catch (e) { return []; }
+  if (!Array.isArray(arr)) return [];
+  return arr.map(x => ({ q: String((x && x.q) || ''), o: Array.isArray(x && x.o) ? x.o.map(String) : [], a: Number(x && x.a), e: String((x && x.e) || '') }))
+    .filter(x => x.q && x.o.length >= 2 && x.o.length <= 6 && Number.isInteger(x.a) && x.a >= 0 && x.a < x.o.length).slice(0, 10);
+}
 function dropPreviews(raw) {
   return String(raw || '').split('\n').map(l => l.trim()).filter(k => /^drop-previews\/[a-z0-9._-]+\.(png|jpg|jpeg|webp)$/i.test(k)).slice(0, 3);
 }
@@ -267,16 +275,22 @@ async function dropPage(env, url, slug) {
   const path = '/drops/' + n.slug;
   const faq = dropFaq(n.faq);
   const pv = dropPreviews(n.previews);
+  const mcqs = dropMcqs(n.mcq);
   const others = (await allPublished(env)).filter(x => x.section === 'drops' && x.id !== n.id).slice(0, 4);
   const body = '<div class="crumbs"><a href="/">Home</a> › <a href="/drops">Premium drops</a> › ' + h(clip(n.title, 50)) + '</div>' +
     '<span class="pill g">Premium drop</span><span class="meta">' + (n.date ? 'Added: ' + h(niceDate(n.date)) : '') + '</span>' +
     '<h1>' + h(n.title) + '</h1><p class="lead">' + h(n.summary) + '</p>' + (pv.length ? PV_CSS + '<div class="pvs">' + pv.map((k, i) => '<img src="/dp/' + h(k) + '" alt="' + h(clip(n.title, 70)) + ' preview page ' + (i + 1) + '" loading="' + (i ? 'lazy' : 'eager') + '" width="600" height="848">').join('') + '</div><p class="pvn">Free preview pages. The complete file is inside Premium.</p><div class="cta-row" style="margin-bottom:14px"><a class="btn" href="/#pricing">Go Premium</a><a class="btn" style="background:#fff" href="/?src=drop-' + h(n.slug) + '#freeHub">Try free first</a></div>' : '') + '<div class="body">' + renderBody(n.body) + '</div>' +
+    (mcqs.length ? '<h2>Free practice MCQs</h2><p class="meta">Try each question first, then open the answer. ' + mcqs.length + ' free questions from this resource.</p>' + mcqs.map((m, i) => mcqHtml((i + 1) + '. ' + m.q, m.o, m.a, m.e)).join('') : '') +
     (faq.length ? '<h2>Frequently asked questions</h2>' + faq.map(f => '<p><strong>' + h(f[0]) + '</strong><br>' + h(f[1]) + '</p>').join('') : '') +
     '<div class="cta"><b>Get the full resource in Premium</b><p>This page shows a short preview. The complete file, with the rest of the library, is inside PPTFMGEHUB Premium.</p><div class="cta-row"><a class="btn" href="/#pricing">Go Premium</a><a class="btn" style="background:#fff" href="/?src=drop-' + h(n.slug) + '#freeHub">Try free first</a></div></div>' +
     (others.length ? '<h2>More Premium drops</h2>' + others.map(o => '<a class="item" href="/drops/' + h(o.slug) + '"><span class="pill g">Premium drop</span><b>' + h(o.title) + '</b><span class="s">' + h(clip(o.summary, 110)) + '</span></a>').join('') : '');
   const ld = [{ '@context': 'https://schema.org', '@type': 'Article', headline: clip(n.title, 110), description: clip(n.summary, 200), image: pv.length ? pv.map(k => site + '/dp/' + k) : undefined, datePublished: n.date || undefined, dateModified: (n.updatedAt || n.date || '').slice(0, 10) || undefined, mainEntityOfPage: site + path, author: orgLd(site), publisher: orgLd(site) },
     crumbLd(site, [['Home', '/'], ['Premium drops', '/drops'], [clip(n.title, 60), path]])];
   if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(f => ({ '@type': 'Question', name: f[0], acceptedAnswer: { '@type': 'Answer', text: f[1] } })) });
+  if (mcqs.length) ld.push({ '@context': 'https://schema.org', '@type': 'Quiz', name: clip(n.title, 100) + ': free practice MCQs', educationalLevel: 'Medical licensing exam (FMGE)', about: { '@type': 'Thing', name: clip(n.title, 100) },
+    hasPart: mcqs.map(m => ({ '@type': 'Question', eduQuestionType: 'Multiple choice', name: m.q, text: m.q,
+      suggestedAnswer: m.o.filter((o, k) => k !== m.a).map(o => ({ '@type': 'Answer', text: o })),
+      acceptedAnswer: { '@type': 'Answer', text: m.o[m.a], comment: m.e ? { '@type': 'Comment', text: m.e } : undefined } })) });
   return htmlResponse(shell(site, { title: clip(n.title, 60) + ' | PPTFMGEHUB', desc: clip(n.summary || n.title, 160), path, ogType: 'article', body, ld }));
 }
 async function dropsHubPage(env, url) {
@@ -464,7 +478,7 @@ function decodeNews(doc) {
   const n = {
     id: doc.name.split('/').pop(), title: s('title'), slug: s('slug'), type: s('type') || 'update',
     category: s('category') || 'Other', summary: s('summary'), body: s('body'),
-    sourceUrl: s('sourceUrl'), sourceName: s('sourceName'), date, faq: s('faq'), previews: s('previews'),
+    sourceUrl: s('sourceUrl'), sourceName: s('sourceName'), date, faq: s('faq'), mcq: s('mcq'), previews: s('previews'),
     pinned: !!(f.pinned && f.pinned.booleanValue),
     updatedAt: t('updatedAt') || t('createdAt') || (date ? date + 'T00:00:00Z' : '')
   };

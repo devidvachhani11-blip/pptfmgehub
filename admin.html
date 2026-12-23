@@ -3132,7 +3132,7 @@ function rdBuild() {
     const old = mk('span', 'gt-cnt', 'Oldest · replace this one'); old.id = 'rd_old' + i; old.style.cssText = 'display:none;background:#FFF1D6;color:#8A5A00;border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700'; head.appendChild(old);
     const cnt = mk('span', 'gt-cnt', '0 / ' + RD.max); cnt.id = 'rd_cnt' + i; head.appendChild(cnt);
     const clr = mk('button', 'btn outline', 'Clear'); clr.type = 'button'; clr.style.cssText = 'padding:4px 10px;font-size:12px;margin:0';
-    clr.addEventListener('click', () => { ['t', 'd', 's', 'slug', 'intro', 'pts', 'faq', 'sh', 'pv'].forEach(k => { const e = rdV('rd_' + k + i); if (e) e.value = ''; }); rdPvShow(i); rdV('rd_d' + i).dataset.touched = ''; rdV('rd_d' + i).dataset.manual = ''; rdV('rd_t' + i).dataset.orig = ''; rdV('rd_seo' + i).checked = false; rdSeoShow(i); rdCount(i); rdMarkOldest(); });
+    clr.addEventListener('click', () => { ['t', 'd', 's', 'slug', 'intro', 'pts', 'faq', 'mcq', 'sh', 'pv'].forEach(k => { const e = rdV('rd_' + k + i); if (e) e.value = ''; }); rdPvShow(i); rdV('rd_d' + i).dataset.touched = ''; rdV('rd_d' + i).dataset.manual = ''; rdV('rd_t' + i).dataset.orig = ''; rdV('rd_seo' + i).checked = false; rdSeoShow(i); rdCount(i); rdMarkOldest(); });
     head.appendChild(clr);
     row.appendChild(head);
     const sel = document.createElement('select'); sel.id = 'rd_s' + i; row.appendChild(sel);
@@ -3153,6 +3153,9 @@ function rdBuild() {
     const intro = document.createElement('textarea'); intro.id = 'rd_intro' + i; intro.rows = 3; intro.maxLength = 200; intro.placeholder = '2 to 3 lines about this resource. Shows in Google results (up to 200 characters).'; f('Short intro', intro);
     const pts = document.createElement('textarea'); pts.id = 'rd_pts' + i; pts.rows = 6; pts.placeholder = 'One preview point per line (5 to 10 lines). Do not paste the full paid content.'; f('Free preview points', pts);
     const faq = document.createElement('textarea'); faq.id = 'rd_faq' + i; faq.rows = 3; faq.placeholder = 'Optional. One per line: Question? | Answer'; f('FAQ (optional)', faq);
+    const mcq = document.createElement('textarea'); mcq.id = 'rd_mcq' + i; mcq.rows = 8; mcq.spellcheck = false; mcq.placeholder = 'Optional. Q1. Question text\nA. Option\nB. Option\nC. Option\nD. Option\nAnswer: B\nExplanation: Why B is right'; f('Free MCQs (optional, max 10)', mcq);
+    const mcqh = mk('p', 'hint', 'Same format as Add Test. These MCQs and answers become public and show on the page with "Show answer". Do not paste premium questions.'); mcqh.id = 'rd_mcqh' + i; box.appendChild(mcqh);
+    mcq.addEventListener('input', () => rdMcqCount(i));
     // Preview pages: up to 3 pictures (PDF pages as PNG/JPG). A pptfmgehub.com watermark is added here before upload.
     const pvw = document.createElement('div'); pvw.appendChild(mk('label', null, 'Preview page pictures (up to 3, shown on the public page)'));
     const pvf = document.createElement('input'); pvf.type = 'file'; pvf.accept = 'image/png,image/jpeg,image/webp'; pvf.multiple = true; pvf.id = 'rd_pvf' + i;
@@ -3222,6 +3225,13 @@ async function rdPvAdd(i, inp) {
   } catch (e) { st.textContent = 'Failed: ' + e.message; }
   inp.value = '';
 }
+function rdMcqCount(i) {
+  const raw = rdV('rd_mcq' + i).value, h = rdV('rd_mcqh' + i);
+  if (!h) return;
+  if (!raw.trim()) { h.textContent = 'Same format as Add Test. These MCQs and answers become public and show on the page with "Show answer". Do not paste premium questions.'; return; }
+  const r = parseQuestions(raw);
+  h.textContent = r.questions.length + ' / 10 MCQs found' + (r.errors.length ? ' \u00B7 ' + r.errors.length + ' problem: ' + r.errors[0] : '') + (r.questions.length > 10 ? ' \u00B7 only 10 are allowed' : '');
+}
 function rdSeoShow(i) { rdV('rd_box' + i).style.display = rdV('rd_seo' + i).checked ? '' : 'none'; }
 function rdCount(i) {
   const len = rdV('rd_t' + i).value.length, el = rdV('rd_cnt' + i);
@@ -3257,7 +3267,7 @@ async function loadDrops() {
       rdV('rd_s' + i).value = x.s || '';
       rdV('rd_t' + i).value = x.t || '';
       const d = rdV('rd_d' + i); d.value = x.d || ''; d.dataset.touched = x.d ? '1' : ''; d.dataset.manual = ''; rdV('rd_t' + i).dataset.orig = x.t || '';
-      ['sh', 'slug', 'intro', 'pts', 'faq', 'pv'].forEach(k => { rdV('rd_' + k + i).value = ''; }); rdPvShow(i);
+      ['sh', 'slug', 'intro', 'pts', 'faq', 'mcq', 'pv'].forEach(k => { rdV('rd_' + k + i).value = ''; }); rdPvShow(i); rdMcqCount(i);
       rdV('rd_seo' + i).checked = false; rdSeoShow(i); rdShowLink(i, '');
       if (x.slug) {
         try {
@@ -3266,6 +3276,7 @@ async function loadDrops() {
             const p = ps.data(); RD.slugs[x.slug] = true;
             rdV('rd_seo' + i).checked = true; rdSeoShow(i);
             rdV('rd_sh' + i).value = p.title || ''; rdV('rd_slug' + i).value = x.slug; rdV('rd_intro' + i).value = p.summary || ''; rdV('rd_faq' + i).value = p.faq || ''; rdV('rd_pv' + i).value = p.previews || ''; rdPvShow(i);
+            try { rdV('rd_mcq' + i).value = p.mcq ? questionsToText(JSON.parse(p.mcq)) : ''; } catch (e) { rdV('rd_mcq' + i).value = ''; } rdMcqCount(i);
             rdV('rd_pts' + i).value = String(p.body || '').split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2)).join('\n');
             rdShowLink(i, x.slug);
           }
@@ -3372,8 +3383,16 @@ async function saveDrops() {
       if (pts.length < 3) { showToast('Drop ' + (i + 1) + ': add at least 3 preview points (one per line).', true); return; }
       if (pages.some(p => p.slug === slug)) { showToast('Two drops use the same web address.', true); return; }
       const faq = rdV('rd_faq' + i).value.split('\n').map(l => l.trim()).filter(l => l.indexOf('|') > 0).join('\n');
+      let mcq = '';
+      const mraw = rdV('rd_mcq' + i).value;
+      if (mraw.trim()) {
+        const mr = parseQuestions(mraw);
+        if (mr.errors.length) { showToast('Drop ' + (i + 1) + ' MCQs: ' + mr.errors[0], true); return; }
+        if (mr.questions.length > 10) { showToast('Drop ' + (i + 1) + ': keep the free MCQs to 10 or fewer.', true); return; }
+        mcq = JSON.stringify(mr.questions.map(q => ({ q: q.q, o: q.o, a: q.a, e: q.e || '' })));
+      }
       const body = '## What is inside\n' + pts.map(x => '- ' + x).join('\n') + '\n\n## Get the full resource\nThe complete resource is available inside PPTFMGEHUB Premium, along with the question bank, tests, flashcards and weekly new PDFs.';
-      pages.push({ slug, data: { title, section: 'drops', type: 'drop', category: 'Premium drop', slug, date: d, summary: intro, body, faq, previews: rdPvKeys(i).slice(0, 3).join('\n'), sourceName: '', sourceUrl: '', pinned: false, published: true } });
+      pages.push({ slug, data: { title, section: 'drops', type: 'drop', category: 'Premium drop', slug, date: d, summary: intro, body, faq, mcq, previews: rdPvKeys(i).slice(0, 3).join('\n'), sourceName: '', sourceUrl: '', pinned: false, published: true } });
       item.slug = slug;
     }
     items.push(item);
