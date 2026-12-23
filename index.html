@@ -2327,6 +2327,43 @@
 </style>
 
 
+<style id="fdMobileFix">
+/* Free space (after Gmail sign-in): mobile layout polish, 2026-12-23 */
+#landingView #dailySec.pop{background:#FAF7F0!important}
+@media (max-width:640px){
+  html body.fd-tb #freeDash{padding-top:72px}
+  body.fd-tb .fd-top{display:none}
+  body.fd-tb #fdMain > .fd-card:first-child{margin-top:4px}
+  #fdTopBar{padding:8px 14px}
+  #fdTopBar .fd-btn{padding:8px 16px;font-size:13.5px;line-height:1.2}
+  .fd-top{align-items:center;gap:12px;margin-bottom:16px}
+  .fd-top > div{min-width:0}
+  .fd-top h1{font-size:23px;line-height:1.2}
+  .fd-top p{font-size:12.5px;line-height:1.45}
+  #fdPrem{flex:none;white-space:nowrap;padding:8px 13px;font-size:12.5px;line-height:1.2;background:#2A292F;color:#F7B4C8;border-color:#2A292F;box-shadow:0 4px 12px rgba(42,41,47,.18)}
+  .fd-card{padding:18px 16px 16px;border-radius:20px;box-shadow:0 8px 24px rgba(42,41,47,.07)}
+  .fd-card h2{font-size:21px;line-height:1.25;margin:2px 0 8px}
+  .fd-card p{font-size:14.5px;line-height:1.55}
+  .fd-seg{display:flex;flex-wrap:nowrap;gap:4px;padding:4px;margin:0 0 16px;background:#F7EEF1;border:1px solid #F1DCE3;border-radius:99px}
+  .fd-seg .fd-btn{flex:1 1 0;min-width:0;border:0;background:transparent;color:#5B5560;padding:10px 6px;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fd-seg .fd-btn.navy{background:#2A292F;color:#F7B4C8;box-shadow:0 3px 10px rgba(42,41,47,.22)}
+  .fd-card .fd-row:not(.fd-seg){gap:10px;margin-top:12px}
+  .fd-card .fd-row:not(.fd-seg) .fd-btn:not(.fd-back){flex:1 1 100%;min-height:50px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px;line-height:1.25;padding:12px 16px;border-radius:16px}
+  .fd-card .fd-btn.fd-back{flex:none;border:0;background:transparent;color:#6B6470;font-weight:600;font-size:14px;padding:8px 2px;min-height:0}
+  .fd-card .fd-btn.fd-back::before{content:"\2039\00a0"}
+  /* side tab and help button: smaller, out of the way */
+  #rdTab{padding:10px 6px;font-size:10.5px;letter-spacing:.07em;border-radius:12px 0 0 12px}
+  #rdWrap{top:46%}
+  body.fd-tb #rdWrap,body:has(#dailySec.pop) #rdWrap{display:none!important}
+  .help-fab{width:52px;height:52px;padding:0;justify-content:center;border-radius:50%;font-size:0;gap:0}
+  .help-fab svg{width:22px;height:22px}
+  body:has(#dailySec.pop) .help-fab{display:none}
+  /* daily game pop-up: full sheet with its own close button below the header */
+  #landingView #dailySec.pop{padding:74px 0 40px}
+  #dailySec.pop .pop-x{top:calc(14px + env(safe-area-inset-top,0px));right:12px;width:42px;height:42px;font-size:22px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  #dailySec.pop .container{padding-left:14px;padding-right:14px}
+}
+</style>
 </head>
 <body>
 <script>try{if(localStorage.getItem("pptSeen")==="1")document.body.classList.add("booting")}catch(e){}</script>
@@ -3779,7 +3816,7 @@ function fdResult(cfg, rec) {
   const row = fdEl("div", "fd-row");
   const sh = fdEl("button", "fd-btn gold", "Share score card"); sh.type = "button"; sh.onclick = () => fdShare(cfg, sc, n); row.appendChild(sh);
   if (window.__fb && currentUser && typeof duelCreate === "function") { const ch = fdEl("button", "fd-btn navy", "Challenge a batchmate"); ch.type = "button"; ch.onclick = () => duelCreate(ch); row.appendChild(ch); }
-  const hb = fdEl("button", "fd-btn", "Back"); hb.type = "button"; hb.onclick = fdHome; row.appendChild(hb);
+  const hb = fdEl("button", "fd-btn fd-back", "Back"); hb.type = "button"; hb.onclick = fdHome; row.appendChild(hb);
   card.appendChild(row);
   m.appendChild(card);
   const rv = fdEl("div", "fd-card"); rv.appendChild(fdEl("h2", null, "Review"));
@@ -3802,7 +3839,7 @@ function fdResult(cfg, rec) {
 // ---------- Integrated (free): 10 multi-subject clinical MCQs a day, the first 10 of the premium 20 ----------
 function fdIgList() { const d = FD.ig; if (!d) return []; const b = igIdx(d); return d.qs.filter(q => q && q.b === b && q.q && Array.isArray(q.o)).sort((a, c) => (a.n || 0) - (c.n || 0)); }
 function fdTabs(active) {
-  const row = fdEl("div", "fd-row");
+  const row = fdEl("div", "fd-row fd-seg");
   [["p", "Today's 20", fdPracticeStart], ["ig", "Integrated", fdIgStart]].forEach(t => { const b = fdEl("button", "fd-btn" + (active === t[0] ? " navy" : ""), t[1]); b.type = "button"; b.onclick = t[2]; row.appendChild(b); });
   return row;
 }
@@ -3820,7 +3857,7 @@ function fdIgStart() {
   const b1 = fdEl("button", "fd-btn gold", "Start"); b1.type = "button"; b1.disabled = !qs.length; b1.onclick = () => fdRunStart(cfgBase); row.appendChild(b1);
   card.appendChild(row);
   if (done) { const rr = fdEl("div", "fd-row"); const v = fdEl("button", "fd-btn", "View my last result today"); v.type = "button"; v.onclick = () => fdResult(cfgBase, done); rr.appendChild(v); card.appendChild(rr); }
-  const bk = fdEl("div", "fd-row"); const bb = fdEl("button", "fd-btn", "Back"); bb.type = "button"; bb.onclick = fdHome; bk.appendChild(bb); card.appendChild(bk);
+  const bk = fdEl("div", "fd-row"); const bb = fdEl("button", "fd-btn fd-back", "Back"); bb.type = "button"; bb.onclick = fdHome; bk.appendChild(bb); card.appendChild(bk);
   m.appendChild(card);
 }
 function fdIgReport(q, i) { openReport({ kind: "test", testId: "ig_free", title: "Integrated question", questionNo: q.id || (i + 1), questionText: q.q }); }
@@ -3841,7 +3878,7 @@ function fdPracticeStart() {
   const b2 = fdEl("button", "fd-btn gold", "Timer mode (20 min)"); b2.type = "button"; b2.onclick = () => fdRunStart(Object.assign({ mode: "timer", secs: 1200 }, cfgBase)); row.appendChild(b2);
   card.appendChild(row);
   if (done) { const rr = fdEl("div", "fd-row"); const v = fdEl("button", "fd-btn", "View my last result today"); v.type = "button"; v.onclick = () => fdResult(Object.assign({ mode: done.mode }, cfgBase), done); rr.appendChild(v); card.appendChild(rr); }
-  const bk = fdEl("div", "fd-row"); const bb = fdEl("button", "fd-btn", "Back"); bb.type = "button"; bb.onclick = fdHome; bk.appendChild(bb); card.appendChild(bk);
+  const bk = fdEl("div", "fd-row"); const bb = fdEl("button", "fd-btn fd-back", "Back"); bb.type = "button"; bb.onclick = fdHome; bk.appendChild(bb); card.appendChild(bk);
   m.appendChild(card);
 }
 
@@ -3859,7 +3896,7 @@ function fdMockStart() {
     r.appendChild(fdEl("div", null, mk.qs.length + " questions \u00B7 " + mk.min + " minutes" + (done ? " \u00B7 Done" : "")));
     const row = fdEl("div", "fd-row"); const b = fdEl("button", "fd-btn navy", done ? "Open" : "Start"); b.type = "button"; b.onclick = () => fdMockOpen(mk, true); row.appendChild(b); r.appendChild(row); card.appendChild(r);
   });
-  const bb = fdEl("div", "fd-row"); const back = fdEl("button", "fd-btn", "Back"); back.type = "button"; back.onclick = fdHome; bb.appendChild(back); card.appendChild(bb);
+  const bb = fdEl("div", "fd-row"); const back = fdEl("button", "fd-btn fd-back", "Back"); back.type = "button"; back.onclick = fdHome; bb.appendChild(back); card.appendChild(bb);
   m.appendChild(card);
 }
 function fdMockOpen(mk, fromList) {
@@ -3872,7 +3909,7 @@ function fdMockOpen(mk, fromList) {
   const row = fdEl("div", "fd-row");
   const go = fdEl("button", "fd-btn navy", done ? "Attempt again" : "Start mock"); go.type = "button"; go.onclick = () => fdRunStart(cfg); row.appendChild(go);
   if (done) { const v = fdEl("button", "fd-btn gold", "View my result"); v.type = "button"; v.onclick = () => fdResult(cfg, done); row.appendChild(v); }
-  const bb = fdEl("button", "fd-btn", "Back"); bb.type = "button"; bb.onclick = fromList ? fdMockStart : fdHome; row.appendChild(bb);
+  const bb = fdEl("button", "fd-btn fd-back", "Back"); bb.type = "button"; bb.onclick = fromList ? fdMockStart : fdHome; row.appendChild(bb);
   card.appendChild(row); m.appendChild(card);
 }
 
@@ -3959,7 +3996,7 @@ function fdFlashcards() {
   });
   const row = fdEl("div", "fd-row");
   const go = fdEl("button", "fd-btn gold", "Go Premium →"); go.type = "button"; go.onclick = fdGoPremium; row.appendChild(go);
-  const back = fdEl("button", "fd-btn", "Back"); back.type = "button"; back.onclick = fdHome; row.appendChild(back);
+  const back = fdEl("button", "fd-btn fd-back", "Back"); back.type = "button"; back.onclick = fdHome; row.appendChild(back);
   card.appendChild(row); m.appendChild(card);
 }
 
@@ -3973,7 +4010,7 @@ function fdPdfList() {
     const r = fdEl("div", "fd-rev"); r.appendChild(fdEl("h4", null, it.title)); if (it.note) r.appendChild(fdEl("div", null, it.note));
     const row = fdEl("div", "fd-row"); const b = fdEl("button", "fd-btn navy", "Open (view-only)"); b.type = "button"; b.onclick = () => fdPdfOpen(it); row.appendChild(b); r.appendChild(row); card.appendChild(r);
   });
-  const bb = fdEl("div", "fd-row"); const back = fdEl("button", "fd-btn", "Back"); back.type = "button"; back.onclick = fdHome; bb.appendChild(back); card.appendChild(bb);
+  const bb = fdEl("div", "fd-row"); const back = fdEl("button", "fd-btn fd-back", "Back"); back.type = "button"; back.onclick = fdHome; bb.appendChild(back); card.appendChild(bb);
   m.appendChild(card);
 }
 async function fdPdfOpen(it) {
